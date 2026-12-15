@@ -1,12 +1,63 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { useLang } from '../lib/i18n';
+import { useData } from '../lib/store';
+import { priceParts } from '../lib/format';
 import { ArtTile } from './art';
 
-/** Dish or category photo, or a drawn placeholder (arch and icon) until a photo is added. */
-export function Photo({ src, icon, alt, className = '', iconSize = 56 }: { src?: string; icon?: string; alt: string; className?: string; iconSize?: number }) {
-  if (src) return <img src={src} alt={alt} loading="lazy" decoding="async" className={`h-full w-full object-cover ${className}`} draggable={false} />;
-  return <ArtTile icon={icon} label={alt} iconSize={iconSize} className={className} />;
+/** Dish or category photo, or a drawn placeholder (arch and icon) until a photo is added. A photo fades in once it has loaded. */
+export function Photo({
+  src,
+  icon,
+  alt,
+  className = '',
+  iconSize = 56,
+  eager = false,
+  fit = 'cover',
+}: {
+  src?: string;
+  icon?: string;
+  alt: string;
+  className?: string;
+  iconSize?: number;
+  eager?: boolean;
+  fit?: 'cover' | 'contain';
+}) {
+  const [state, setState] = useState<'loading' | 'ok' | 'broken'>('loading');
+  const ref = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    setState(ref.current?.complete && ref.current.naturalWidth > 0 ? 'ok' : 'loading');
+  }, [src]);
+  if (!src || state === 'broken') return <ArtTile icon={icon} label={alt} iconSize={iconSize} className={className} />;
+  return (
+    <img
+      ref={ref}
+      src={src}
+      alt={alt}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      onLoad={() => setState('ok')}
+      onError={() => setState('broken')}
+      className={`h-full w-full ${fit === 'cover' ? 'object-cover' : 'object-contain'} ${state === 'ok' ? 'opacity-100' : 'opacity-0'} ${className}`}
+      style={{ transition: 'opacity .5s ease, transform .7s cubic-bezier(.2,.7,.2,1)' }}
+      draggable={false}
+    />
+  );
+}
+
+/** A price set like on a printed menu: the amount large, the currency small beside it. */
+export function Price({ value, size = 'md', className = '' }: { value: number; size?: 'md' | 'lg'; className?: string }) {
+  const { data } = useData();
+  const { lang } = useLang();
+  const { num, cur } = priceParts(value, data.settings, lang);
+  const big = size === 'lg' ? 'text-[30px] sm:text-[34px]' : 'text-[20px] sm:text-[22px]';
+  const small = size === 'lg' ? 'text-[15px]' : 'text-[12px] sm:text-[13px]';
+  return (
+    <span className={`inline-flex items-baseline gap-1 whitespace-nowrap text-brand ${className}`}>
+      <span className={`font-display font-bold leading-none tabular-nums ${big} ${lang === 'en' ? 'order-2' : ''}`}>{num}</span>
+      <span className={`font-medium leading-none opacity-70 ${small}`}>{cur}</span>
+    </span>
+  );
 }
 
 /** Closes on Escape and locks the page scroll while open. */
@@ -26,16 +77,17 @@ export function useOverlay(onClose: () => void) {
   }, []);
 }
 
-/** Centered dialog on tablets, bottom sheet on phones. */
-export function Sheet({ onClose, children, label, wide = false }: { onClose: () => void; children: ReactNode; label: string; wide?: boolean }) {
+/** Centered dialog on tablets, bottom sheet on phones. `size="item"`: a dish page, photo beside the text on wide screens. */
+export function Sheet({ onClose, children, label, size = 'md' }: { onClose: () => void; children: ReactNode; label: string; size?: 'md' | 'item' }) {
   useOverlay(onClose);
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={label}>
       <button type="button" aria-label="close" tabIndex={-1} className="anim-fade absolute inset-0 bg-[#2a1a1d]/50 backdrop-blur-[2px]" onClick={onClose} />
       <div
         className={`anim-rise relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white shadow-pop sm:max-h-[90dvh] sm:rounded-[28px] ${
-          wide ? 'sm:max-w-3xl' : 'sm:max-w-2xl'
+          size === 'item' ? 'sm:max-w-[540px] lg:h-[var(--sheet-h)] lg:max-w-[940px]' : 'sm:max-w-2xl'
         }`}
+        style={size === 'item' ? ({ '--sheet-h': 'min(88dvh, 690px)' } as React.CSSProperties) : undefined}
       >
         {children}
       </div>

@@ -204,7 +204,7 @@ export default function BackupTab() {
       </Card>
 
       <Card title={a('البدء من جديد', 'Start over')}>
-        <p className="text-muted">{a('يعيد المنيو التجريبي ويحذف كل أصنافك. نزّل نسخة احتياطية أولاً.', 'Brings back the sample menu and removes your dishes. Download a backup first.')}</p>
+        <p className="text-muted">{a('يعيد منيو أوف كافيه الأصلي كما سُلِّم لك ويحذف كل تعديلاتك. نزّل نسخة احتياطية أولاً.', 'Brings back the original OFF CAFE menu as delivered and removes your changes. Download a backup first.')}</p>
         <button
           type="button"
           className="flex h-12 items-center gap-2 rounded-full border border-[#e5b8b3] px-5 text-[#b3261e]"
@@ -213,13 +213,13 @@ export default function BackupTab() {
               kind: 'sample',
               run: () => {
                 replace({ ...sampleData(), updatedAt: Date.now() });
-                setMsg(a('عاد المنيو التجريبي', 'Sample menu restored'));
+                setMsg(a('عاد المنيو الأصلي', 'Original menu restored'));
               },
             })
           }
         >
           <RotateCcw size={18} />
-          {a('استعادة المنيو التجريبي', 'Restore the sample menu')}
+          {a('استعادة المنيو الأصلي', 'Restore the original menu')}
         </button>
       </Card>
 

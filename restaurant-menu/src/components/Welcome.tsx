@@ -1,5 +1,5 @@
 import { Facebook, Globe, Instagram, Lock, MapPin, Music2, Phone, Ghost, Sparkles, Star, type LucideIcon } from 'lucide-react';
-import type { Settings } from '../types';
+import type { Lang, Settings } from '../types';
 import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
 import { useAI } from '../lib/ai';
@@ -32,12 +32,92 @@ export function OpenStatus({ s, className = '' }: { s: Settings; className?: str
   );
 }
 
+/** How long each word takes to be written, and when it starts (seconds). */
+export function writeTiming(words: string[], start = 0.5) {
+  let at = start;
+  const out = words.map((w) => {
+    const dur = Math.min(0.8, 0.24 + [...w].length * 0.07);
+    const t = { delay: at, dur };
+    at += dur * 0.86;
+    return t;
+  });
+  return { words: out, end: at };
+}
+
+/**
+ * The welcome line, written word by word in the reading direction by a point of
+ * light, then lit from behind. Words of the café's name are picked out in gold.
+ */
+function Greeting({ text, name, onLang }: { text: string; name: string; onLang: Lang }) {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const bare = (w: string) => w.replace(/[\u064B-\u0652\u0640.,،!؟?—–-]/g, '').toLowerCase();
+  const brand = new Set(name.split(/\s+/).map(bare).filter(Boolean));
+  const { words: timing, end } = writeTiming(words);
+  return (
+    <div className="relative isolate">
+      <span className="greet-glow absolute left-1/2 top-1/2 -z-10 h-[220%] w-[130%] -translate-x-1/2 -translate-y-1/2" style={{ animationDelay: `${end - 0.5}s` }} aria-hidden />
+      <h1
+        data-testid="greeting"
+        aria-label={text}
+        className={`greet ${onLang === 'ar' ? 'greet-rtl' : 'greet-ltr'} mx-auto max-w-[17ch] text-balance font-display font-semibold leading-[1.32] text-[clamp(38px,10.5vw,78px)]`}
+      >
+        {words.map((w, i) => (
+          <span key={i} aria-hidden>
+            <span className="relative inline-block">
+              <span
+                className={`greet-word inline-block ${brand.has(bare(w)) ? 'text-[#f0d6ad]' : ''}`}
+                style={{ animationDelay: `${timing[i].delay}s`, animationDuration: `${timing[i].dur}s` }}
+              >
+                {w}
+              </span>
+              <i className="greet-pen" style={{ animationDelay: `${timing[i].delay}s`, animationDuration: `${timing[i].dur}s` }} />
+            </span>
+            {i < words.length - 1 ? ' ' : ''}
+          </span>
+        ))}
+      </h1>
+      <svg viewBox="0 0 240 26" className="greet-line mx-auto mt-3 h-[22px] w-[min(62vw,280px)] text-[#f0d6ad]" fill="none" aria-hidden style={{ animationDelay: `${end}s` }}>
+        <path
+          pathLength={1}
+          d="M6 15c38-9 76-9 106-3 6 1 9 5 8 8-1 4-7 4-8 0-1-5 3-9 9-10 34-6 72-5 113 4"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          style={{ animationDelay: `${end}s` }}
+        />
+      </svg>
+    </div>
+  );
+}
+
+/** Soft points of warm light drifting behind the welcome: the café's lamps. */
+function Lights() {
+  const dots = [
+    [8, 16, 150, 0],
+    [84, 10, 190, 2.4],
+    [70, 62, 130, 1.2],
+    [14, 74, 210, 3.6],
+    [46, 36, 110, 4.4],
+    [92, 86, 160, 0.8],
+  ];
+  return (
+    <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
+      {dots.map(([x, y, size, delay], i) => (
+        <span key={i} className="lamp absolute rounded-full" style={{ left: `${x}%`, top: `${y}%`, width: size, height: size, animationDelay: `${delay}s` }} />
+      ))}
+    </div>
+  );
+}
+
 export function Welcome({ onStart }: { onStart: () => void }) {
   const { data } = useData();
   const { t, tl, lang, setLang } = useLang();
   const { sample } = useAI();
   const { linkTable } = useCart();
   const s = data.settings;
+  const greeting = tl(s.greeting);
+  const otherName = lang === 'ar' ? s.name.en : s.name.ar;
+  const after = (n: number) => ({ animationDelay: `${0.35 + n * 0.12}s` });
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-brand text-brand-ink">
       {s.cover ? (
@@ -47,24 +127,35 @@ export function Welcome({ onStart }: { onStart: () => void }) {
         </>
       ) : (
         <>
+          <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgb(var(--brand-rgb))_0%,rgb(var(--brand-deep-rgb))_100%)]" />
           <ArchPattern className="-z-10 opacity-[.07]" />
-          <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_50%_38%,rgba(255,240,220,.16),transparent_62%)]" />
+          <Lights />
         </>
       )}
       <div className="safe-t relative flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
         {s.logo ? (
-          <>
-            <Monogram s={s} size={132} className="shadow-pop ring-4 ring-white/15" />
-            <Wordmark s={s} size="lg" className="mt-6" />
-          </>
+          <Monogram s={s} size={116} className="anim-rise shadow-pop ring-4 ring-white/15" />
         ) : (
-          <>
-            <CupArt className="w-[132px] text-[#ecdcc6] sm:w-[168px]" />
-            <Wordmark s={s} className="mt-5" />
-          </>
+          <CupArt className="anim-rise w-[104px] text-[#ecdcc6] sm:w-[136px]" />
         )}
-        {tl(s.tagline) && <p className="mt-5 max-w-md text-[17px] leading-relaxed opacity-85 sm:text-[19px]">{tl(s.tagline)}</p>}
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+        {greeting ? (
+          <div key={lang} className="mt-6 w-full">
+            <Greeting text={greeting} name={`${s.name.ar} ${s.name.en}`} onLang={lang} />
+            {otherName && !greeting.includes(otherName) && (
+              <p lang={lang === 'ar' ? 'en' : 'ar'} style={after(2)} className={`anim-rise mt-3 font-display text-[18px] opacity-75 sm:text-[22px] ${lang === 'ar' ? 'tracking-[.34em]' : ''}`}>
+                {otherName}
+              </p>
+            )}
+          </div>
+        ) : (
+          <Wordmark s={s} size={s.logo ? 'lg' : 'xl'} className="mt-5" />
+        )}
+        {tl(s.tagline) && (
+          <p style={after(3)} className="anim-rise mt-5 max-w-md text-[16px] leading-relaxed opacity-80 sm:text-[18px]">
+            {tl(s.tagline)}
+          </p>
+        )}
+        <div style={after(4)} className="anim-rise mt-5 flex flex-wrap items-center justify-center gap-2">
           <OpenStatus s={s} className="rounded-full bg-white/10 px-4 py-2 text-[15px]" />
           {linkTable && (
             <span className="rounded-full bg-page/90 px-4 py-2 text-[15px] font-semibold text-brand">
@@ -72,8 +163,8 @@ export function Welcome({ onStart }: { onStart: () => void }) {
             </span>
           )}
         </div>
-        <div className="mt-9 flex w-full max-w-sm flex-col gap-3">
-          <button type="button" onClick={onStart} className="h-16 rounded-full bg-page text-[19px] font-semibold text-brand shadow-pop transition active:scale-[.98]">
+        <div style={after(1)} className="anim-rise mt-8 flex w-full max-w-sm flex-col gap-3">
+          <button type="button" onClick={onStart} className="cta-shine relative h-16 overflow-hidden rounded-full bg-page text-[19px] font-semibold text-brand shadow-pop transition active:scale-[.98]">
             {t('viewMenu')}
           </button>
           <div className="flex rounded-full bg-white/10 p-1" role="group" aria-label="Language">
@@ -168,7 +259,6 @@ export function Footer() {
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-4 py-4 text-[13px] opacity-75 sm:px-6">
           <span>
             © {new Date().getFullYear()} {tl(s.name)}
-            {data.isSample && <span className="ms-2 rounded-full bg-white/15 px-2 py-0.5">{t('sampleNote')}</span>}
           </span>
           <a href="#admin" className="flex items-center gap-1.5 py-2">
             <Lock size={13} />

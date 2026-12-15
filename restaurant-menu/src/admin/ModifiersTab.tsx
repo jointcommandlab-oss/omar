@@ -3,7 +3,7 @@ import { Pencil, Plus, X } from 'lucide-react';
 import type { ModifierGroup } from '../types';
 import { useData } from '../lib/store';
 import { useA, useLang } from '../lib/i18n';
-import { money, uid } from '../lib/format';
+import { price, uid } from '../lib/format';
 import { Confirm } from '../components/ui';
 import { btnGhost, btnPrimary, Card, DeleteButton, Field, inputCls, move, MoveButtons, NumberInput, Panel, TextPair, Toggle } from './fields';
 
@@ -163,7 +163,7 @@ export default function ModifiersTab() {
                   </span>
                 </span>
                 <span className="mt-1 block text-[14px] text-muted">
-                  {g.options.map((o) => `${tl(o.name)}${o.price ? ` (+${money(o.price, data.settings, lang)})` : ''}`).join('، ')}
+                  {g.options.map((o) => `${tl(o.name)}${o.price ? ` (+${price(o.price, data.settings, lang)})` : ''}`).join('، ')}
                 </span>
                 <span className="mt-1 block text-[12px] text-muted">
                   {a('مستخدمة في', 'Used by')} {data.items.filter((i) => i.modifierGroupIds.includes(g.id)).length}

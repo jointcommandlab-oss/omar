@@ -89,6 +89,8 @@ export type OrderMode = 'order' | 'browse';
 export interface Settings {
   name: L;
   tagline: L;
+  /** The line written on the welcome screen when a guest opens the menu. Empty = show the name alone. */
+  greeting: L;
   address: L;
   logo?: string;
   cover?: string;
@@ -129,8 +131,6 @@ export interface MenuData {
   schema: 1;
   /** ms timestamp of the last change, used to pick the newest copy. */
   updatedAt: number;
-  /** True while the menu is still the built-in sample. */
-  isSample?: boolean;
   settings: Settings;
   menus: MenuType[];
   categories: Category[];

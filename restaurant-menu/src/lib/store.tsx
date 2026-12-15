@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { MenuData } from '../types';
-import { sampleData } from '../data/sample';
+import { MENU_STAMP, sampleData } from '../data/sample';
 import { idbGet, idbSet, session } from './db';
 import { errCode, inClaude, use, type ArtifactCap, type Assets, type Db, type DocSnap, type UserCap } from './claude';
 import { buildPageHtml, hasInlinePhotos, publicCopy, readBaked } from './page';
@@ -65,7 +65,6 @@ export function normalize(raw: unknown): MenuData | null {
   return {
     schema: 1,
     updatedAt: Number(d.updatedAt) || 0,
-    isSample: !!d.isSample,
     settings: { ...base.settings, ...(d.settings ?? {}) },
     menus: d.menus.map((m) => ({ ...m, id: String(m.id), name: L(m.name), description: L(m.description), categoryIds: Array.isArray(m.categoryIds) ? m.categoryIds.map(String) : [] })),
     categories: d.categories.map((c) => ({ ...c, id: String(c.id), name: L(c.name), description: L(c.description), image: str(c.image) })),
@@ -112,11 +111,11 @@ const KEY = 'menu';
 export function DataProvider({ children }: { children: ReactNode }) {
   const cloud = inClaude();
   const baked = useMemo(() => normalize(readBaked()), []);
-  const [data, setData] = useState<MenuData>(() => baked ?? sampleData());
+  const [data, setData] = useState<MenuData>(() => (baked && baked.updatedAt >= MENU_STAMP ? baked : sampleData()));
   const [ready, setReady] = useState(cloud);
   const [role, setRole] = useState<Role>(cloud ? 'unknown' : 'owner');
   const [synced, setSynced] = useState(!cloud);
-  const [source, setSource] = useState<Source>(baked ? 'baked' : 'sample');
+  const [source, setSource] = useState<Source>(baked && baked.updatedAt >= MENU_STAMP ? 'baked' : 'sample');
   const [saveState, setSaveState] = useState<SaveState>(cloud ? 'connecting' : 'saved');
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [published, setPublished] = useState<MenuData | null>(baked);
@@ -155,8 +154,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (!alive) return;
       const guestCopy = newest(pub, baked);
       setPublished(guestCopy);
+      // The menu built into this version of the app wins over a copy saved before it was made.
       const best = newest(local, guestCopy);
-      if (best) {
+      if (best && best.updatedAt >= MENU_STAMP) {
         setData(best);
         setSource(best === local ? 'local' : best === pub ? 'published' : 'baked');
       }
@@ -375,7 +375,6 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const draft = copy(latest.current);
       recipe(draft);
       draft.updatedAt = Math.max(Date.now(), latest.current.updatedAt + 1);
-      draft.isSample = false;
       commit(draft, coalesceKey);
     },
     [commit],
@@ -426,8 +425,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [flushCloud, migratePhotos]);
 
-  const publishedAt = published?.updatedAt ?? 0;
-  const unpublished = data.updatedAt > publishedAt && !(data.isSample && !published);
+  // With nothing published yet, guests see the built-in menu.
+  const publishedAt = Math.max(published?.updatedAt ?? 0, MENU_STAMP);
+  const unpublished = data.updatedAt > publishedAt;
 
   const value = useMemo<Store>(
     () => ({

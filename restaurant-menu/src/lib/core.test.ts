@@ -42,7 +42,7 @@ describe('cloud documents', () => {
   it('stays well under the 256 KiB document limit', () => {
     const { core, items } = splitDocs(data);
     expect(JSON.stringify(core).length).toBeLessThan(60_000);
-    expect(JSON.stringify(items).length).toBeLessThan(120_000);
+    expect(new TextEncoder().encode(JSON.stringify(items)).length).toBeLessThan(180_000);
   });
 
   it('coerces ids and drops empty photos', () => {
@@ -77,11 +77,11 @@ describe('table links', () => {
 });
 
 describe('AI barista replies', () => {
-  const latte = data.items.find((i) => i.name.en === 'Spanish latte')!;
-  const karak = data.items.find((i) => i.name.en === 'Saffron karak')!;
+  const latte = data.items.find((i) => i.name.en === 'Iced Spanish Latte')!;
+  const karak = data.items.find((i) => i.name.en === 'Cappuccino')!;
 
   it('turns [[id]] markers into dish cards', () => {
-    const parts = splitReply(`جرّب [[${latte.id}]] أو [[${karak.id}]] مع لقيمات.`, data);
+    const parts = splitReply(`جرّب [[${latte.id}]] أو [[${karak.id}]] مع الكيك.`, data);
     expect(parts.map((p) => p.kind)).toEqual(['text', 'item', 'text', 'item', 'text']);
     expect(parts[1]).toEqual({ kind: 'item', item: latte });
   });
@@ -103,7 +103,7 @@ describe('AI barista replies', () => {
     const txt = menuText(d);
     expect(txt).toContain(`[[${latte.id}]]`);
     expect(txt).toContain('SOLD OUT');
-    expect(txt).toContain('20');
+    expect(txt).toContain('25');
   });
 });
 
@@ -209,7 +209,7 @@ describe('reading menu photos', () => {
     const r = await readMenuPhotos(
       fakeSample({
         items: [
-          { name: { ar: 'سبانش لاتيه', en: 'Spanish Latte' }, description: { ar: 'لاتيه', en: 'Latte' }, price: '21.5', category: 'c-hot-coffee', allergens: ['dairy', 'plutonium'], badges: ['spicy', 'bestEver'], icon: 'nope' },
+          { name: { ar: 'آيس سبانش لاتيه', en: 'ICED SPANISH LATTE' }, description: { ar: 'لاتيه', en: 'Latte' }, price: '21.5', category: 'c-iced', allergens: ['dairy', 'plutonium'], badges: ['spicy', 'bestEver'], icon: 'nope' },
           { name: { ar: 'بيتزا', en: 'Pizza' }, price: 30, category: 'new:pizza' },
           { name: { ar: 'شي غريب', en: '' }, price: -5, category: 'c-unknown' },
           { name: { ar: '', en: '' }, price: 3 },
@@ -223,7 +223,7 @@ describe('reading menu photos', () => {
     );
     expect(r.items).toHaveLength(3);
     const [latte, pizza, odd] = r.items;
-    expect(latte.itemId).toBe(data.items.find((i) => i.name.en === 'Spanish latte')!.id);
+    expect(latte.itemId).toBe('i-iced-spanish-latte');
     expect(latte.price).toBe(21.5);
     expect(latte.allergens).toEqual(['dairy']);
     expect(latte.badges).toEqual(['spicy']);

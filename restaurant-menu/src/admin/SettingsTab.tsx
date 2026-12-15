@@ -31,6 +31,11 @@ export default function SettingsTab() {
     <div className="grid gap-5 lg:grid-cols-2">
       <Card title={a('معلومات المطعم', 'Restaurant')}>
         <TextPair label={a('اسم المطعم', 'Name')} value={s.name} onChange={(v) => set('name', v)} required />
+        <TextPair
+          label={a('عبارة الترحيب (تُكتب للزبون أول ما يفتح المنيو)', 'Welcome line (written when a guest opens the menu)')}
+          value={s.greeting}
+          onChange={(v) => set('greeting', v)}
+        />
         <TextPair label={a('جملة تعريفية', 'Tagline')} value={s.tagline} onChange={(v) => set('tagline', v)} />
         <TextPair label={a('العنوان', 'Address')} value={s.address} onChange={(v) => set('address', v)} />
         <div className="grid gap-4 sm:grid-cols-2">

@@ -5,7 +5,7 @@ import { useA, useLang } from '../lib/i18n';
 import { AI_GONE, aiErrorText, applyProposals, improveMany, readMenuPhotos, useAI, type NewCategory, type NewMenu, type Proposal } from '../lib/ai';
 import { errCode } from '../lib/claude';
 import { resizeToBlob } from '../lib/image';
-import { money, tx, uid } from '../lib/format';
+import { price, tx, uid } from '../lib/format';
 import { ALLERGENS } from '../lib/icons';
 import { Confirm } from '../components/ui';
 import { Card, inputCls, NumberInput } from './fields';
@@ -102,7 +102,6 @@ export default function AiTab() {
     update((d) => {
       if (review.kind === 'import' && replaceAll) {
         d.items = [];
-        d.isSample = false;
       }
       n = applyProposals(d, review.items, review.newCategories, review.newMenus, () => uid('').slice(1));
       if (review.kind === 'import' && replaceAll) {
@@ -202,7 +201,7 @@ export default function AiTab() {
                           </select>
                         </div>
                       ) : (
-                        <span className="shrink-0 text-[15px] font-semibold text-brand tabular-nums">{money(p.price, data.settings, lang)}</span>
+                        <span className="shrink-0 text-[15px] font-semibold text-brand tabular-nums">{price(p.price, data.settings, lang)}</span>
                       )}
                     </div>
                   </li>

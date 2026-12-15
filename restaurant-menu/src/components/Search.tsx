@@ -3,7 +3,7 @@ import { Search as SearchIcon } from 'lucide-react';
 import type { Item } from '../types';
 import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
-import { money, norm } from '../lib/format';
+import { norm, price } from '../lib/format';
 import { CloseButton, Photo, useOverlay } from './ui';
 
 export function visibleItems(data: ReturnType<typeof useData>['data']) {
@@ -64,7 +64,7 @@ export default function Search({ onClose, onOpen }: { onClose: () => void; onOpe
                     <span className="block truncate text-[16px] font-medium">{tl(i.name)}</span>
                     <span className="block truncate text-[14px] text-muted">{tl(cat?.name)}</span>
                   </span>
-                  <span className="shrink-0 text-[15px] tabular-nums">{money(i.price, data.settings, lang)}</span>
+                  <span className="shrink-0 text-[15px] tabular-nums">{price(i.price, data.settings, lang)}</span>
                 </button>
               </li>
             );

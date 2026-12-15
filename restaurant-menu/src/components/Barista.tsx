@@ -5,7 +5,7 @@ import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
 import { AI_GONE, aiErrorText, baristaRules, splitReply, useAI } from '../lib/ai';
 import { errCode } from '../lib/claude';
-import { money } from '../lib/format';
+import { price } from '../lib/format';
 import { CloseButton, Photo, Sheet } from './ui';
 
 interface Turn {
@@ -195,7 +195,7 @@ function SuggestedItem({ item, onOpen, onQuickAdd }: { item: Item; onOpen: (i: I
         </span>
         <span className="min-w-0">
           <span className="block truncate text-[16px] font-medium">{tl(item.name)}</span>
-          <span className="block text-[14px] font-semibold text-brand tabular-nums">{money(item.price, data.settings, lang)}</span>
+          <span className="block text-[14px] font-semibold text-brand tabular-nums">{price(item.price, data.settings, lang)}</span>
         </span>
       </button>
       {ordering && (

@@ -3,7 +3,7 @@ import { Copy, EyeOff, Loader2, Pencil, Plus, Search, Sparkles, Star } from 'luc
 import type { Item } from '../types';
 import { copy, useData } from '../lib/store';
 import { useA, useLang } from '../lib/i18n';
-import { money, norm, uid } from '../lib/format';
+import { norm, price, uid } from '../lib/format';
 import { dishPhoto } from '../lib/image';
 import { ALLERGENS, BADGES, FOOD_ICONS } from '../lib/icons';
 import { Confirm, Photo } from '../components/ui';
@@ -97,7 +97,8 @@ function ItemForm({ initial, isNew, onClose }: { initial: Item; isNew: boolean; 
             setIt((x) => ({ ...x, image, thumb }));
           }}
           onClear={() => setIt((x) => ({ ...x, image: undefined, thumb: undefined }))}
-          hint={a('صورة أفقية واضحة تعطي أفضل شكل. تُصغَّر تلقائياً.', 'A clear landscape photo looks best. It is resized for you.')}
+          aspect="aspect-[4/5] max-w-[260px]"
+          hint={a('صورة طولية واضحة (4:5) والطبق في الوسط تعطي أفضل شكل. تُصغَّر تلقائياً.', 'A clear portrait photo (4:5) with the dish in the middle looks best. It is resized for you.')}
         />
         {!it.image && (
           <Field label={a('أيقونة بديلة حتى تضيف صورة', 'Icon until you add a photo')}>
@@ -333,7 +334,7 @@ export default function ItemsTab() {
                     <span className="truncate">{tl(i.name) || a('بدون اسم', 'Untitled')}</span>
                   </span>
                   <span className="block truncate text-[14px] text-muted tabular-nums">
-                    {money(i.price, data.settings, lang)}
+                    {price(i.price, data.settings, lang)}
                     {i.soldOut && <span className="ms-2 rounded-full bg-[#fbe0dc] px-2 text-[12px] text-[#9b2a1c]">{a('نفد', 'Sold out')}</span>}
                   </span>
                 </button>

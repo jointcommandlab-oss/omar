@@ -59,8 +59,8 @@ export function dataUrlToBlob(url: string): Blob {
   return new Blob([bytes], { type });
 }
 
-/** Full photo for the dish page and a small one for the cards. */
+/** Full photo for the dish page and a smaller one for the cards (sharp on an iPad at card size). */
 export async function dishPhoto(file: Blob) {
-  const [image, thumb] = await Promise.all([resizeImage(file, 1280, 'image/jpeg', 0.8), resizeImage(file, 480, 'image/jpeg', 0.78)]);
+  const [image, thumb] = await Promise.all([resizeImage(file, 1350, 'image/jpeg', 0.82), resizeImage(file, 800, 'image/jpeg', 0.8)]);
   return { image, thumb };
 }

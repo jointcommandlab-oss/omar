@@ -8,6 +8,19 @@ export function money(n: number, s: Settings, lang: Lang): string {
   return lang === 'ar' ? `${num} ${cur}` : `${cur} ${num}`;
 }
 
+/** A price for display: whole amounts without ".00", the currency apart so it can be set smaller. */
+export function priceParts(n: number, s: Settings, lang: Lang): { num: string; cur: string } {
+  const whole = Number.isInteger(n);
+  const num = new Intl.NumberFormat('en-US', { minimumFractionDigits: whole ? 0 : s.decimals, maximumFractionDigits: whole ? 0 : s.decimals }).format(n);
+  return { num, cur: tx(s.currency, lang) };
+}
+
+/** A price in running text: whole amounts without ".00" (28 د.إ), others as money() writes them. Order totals keep money(). */
+export function price(n: number, s: Settings, lang: Lang): string {
+  const { num, cur } = priceParts(n, s, lang);
+  return lang === 'ar' ? `${num} ${cur}` : `${cur} ${num}`;
+}
+
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export function chosenOptions(line: Pick<CartLine, 'choices'>, groups: ModifierGroup[]) {

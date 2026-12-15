@@ -4,9 +4,9 @@ import type { Item, ModifierGroup } from '../types';
 import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
 import { useCart } from '../lib/cart';
-import { choiceErrors, money, round2 } from '../lib/format';
+import { choiceErrors, price, round2 } from '../lib/format';
 import { ALLERGENS, BADGES, toneClass } from '../lib/icons';
-import { CloseButton, Photo, Sheet, Stepper, useOverlay } from './ui';
+import { CloseButton, Photo, Price, Sheet, Stepper, useOverlay } from './ui';
 
 function Viewer({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) {
   useOverlay(onClose);
@@ -70,11 +70,29 @@ export default function ItemSheet({ item, onClose, onAdded, onAsk }: { item: Ite
   };
 
   return (
-    <Sheet onClose={onClose} label={name}>
-      <div className="overflow-y-auto overscroll-contain">
-        <div className="relative aspect-[16/10] w-full bg-brand-soft">
-          <Photo src={item.image || item.thumb} icon={item.icon} alt={name} iconSize={88} />
-          <CloseButton onClick={onClose} className="absolute end-4 top-4" />
+    <Sheet onClose={onClose} label={name} size="item">
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      {/* Wide screens: the whole photo stays beside the text. */}
+      <div className="relative hidden shrink-0 overflow-hidden bg-sand lg:block lg:w-[calc(var(--sheet-h)*0.8)]">
+        {item.image && item.thumb && <img src={item.thumb} alt="" aria-hidden className="absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-2xl" />}
+        <Photo src={item.image || item.thumb} icon={item.icon} alt={name} iconSize={96} eager fit="contain" className="relative" />
+        {item.image && (
+          <button type="button" onClick={() => setZoom(true)} aria-label={t('expand')} className="absolute bottom-4 end-4 grid h-11 w-11 place-items-center rounded-full bg-white/90 shadow-sm">
+            <Maximize2 size={18} />
+          </button>
+        )}
+      </div>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+      <CloseButton onClick={onClose} className="absolute end-4 top-4 z-10 shadow-md" />
+      <div className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="relative min-h-[200px] w-full overflow-hidden bg-sand lg:hidden">
+          {item.image || item.thumb ? (
+            <img src={item.image || item.thumb} alt={name} decoding="async" className="block max-h-[62dvh] w-full object-cover" draggable={false} />
+          ) : (
+            <div className="aspect-[16/10] w-full">
+              <Photo icon={item.icon} alt={name} iconSize={88} />
+            </div>
+          )}
           {item.image && (
             <button
               type="button"
@@ -86,7 +104,7 @@ export default function ItemSheet({ item, onClose, onAdded, onAsk }: { item: Ite
             </button>
           )}
         </div>
-        <div className="px-5 pb-6 pt-5 sm:px-7">
+        <div className="px-5 pb-6 pt-5 sm:px-7 lg:pt-16">
           {badges.length > 0 && (
             <div className="mb-3 flex flex-wrap gap-1.5">
               {badges.map((b) => (
@@ -98,8 +116,8 @@ export default function ItemSheet({ item, onClose, onAdded, onAsk }: { item: Ite
             </div>
           )}
           <h2 className="font-display text-[30px] font-semibold leading-[1.15] sm:text-[36px]">{name}</h2>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px]">
-            <span className="font-semibold text-brand tabular-nums">{money(item.price, s, lang)}</span>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Price value={item.price} size="lg" />
             {item.calories != null && item.calories > 0 && (
               <span className="flex items-center gap-1 rounded-full bg-[#fff3cd] px-2.5 py-0.5 text-[13px] text-[#7a5a00]">
                 <Flame size={13} />
@@ -177,7 +195,7 @@ export default function ItemSheet({ item, onClose, onAdded, onAsk }: { item: Ite
                               {tl(o.name)}
                               {o.soldOut && <span className="ms-2 text-[13px] text-muted">({t('soldOut')})</span>}
                             </span>
-                            {o.price > 0 && <span className="text-[15px] text-muted tabular-nums">+{money(o.price, s, lang)}</span>}
+                            {o.price > 0 && <span className="text-[15px] text-muted tabular-nums">+{price(o.price, s, lang)}</span>}
                           </button>
                         );
                       })}
@@ -210,10 +228,12 @@ export default function ItemSheet({ item, onClose, onAdded, onAsk }: { item: Ite
           >
             <span>{t('addToOrder')}</span>
             <span className="h-5 w-px bg-current opacity-40" />
-            <span className="tabular-nums">{money(lineTotal, s, lang)}</span>
+            <span className="tabular-nums">{price(lineTotal, s, lang)}</span>
           </button>
         </div>
       )}
+      </div>
+      </div>
       {zoom && item.image && <Viewer src={item.image} alt={name} onClose={() => setZoom(false)} />}
     </Sheet>
   );
