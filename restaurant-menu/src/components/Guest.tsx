@@ -49,7 +49,10 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
   const s = data.settings;
   const menus = data.menus.filter((m) => !m.hidden);
 
-  const [started, setStarted] = useState(() => !s.showWelcome || session.get('started', false));
+  const [started, setStarted] = useState(() => !s.showWelcome || fullMenu || session.get('started', false));
+  useEffect(() => {
+    if (fullMenu) setStarted(true);
+  }, [fullMenu]);
   const [menuId, setMenuId] = useState(() => session.get('menu', menus[0]?.id ?? ''));
   const menu = menus.find((m) => m.id === menuId) ?? menus[0];
   const [target, setTarget] = useState<string | null>(null);

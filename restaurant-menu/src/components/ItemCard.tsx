@@ -35,7 +35,7 @@ export default function ItemCard({ item, onOpen, onQuickAdd, stacked = false }: 
       <button type="button" onClick={() => onOpen(item)} className="absolute inset-0 z-[1]" aria-label={name} />
       <div
         className={`relative shrink-0 overflow-hidden bg-brand-soft ${
-          stacked ? 'aspect-[4/3] w-full' : 'order-last aspect-square w-[34%] sm:order-none sm:aspect-[4/3] sm:w-full'
+          stacked ? 'aspect-[16/11] w-full' : 'order-last aspect-square w-[34%] sm:order-none sm:aspect-[16/10] sm:w-full'
         }`}
       >
         <Photo src={item.thumb || item.image} icon={item.icon} alt="" iconSize={stacked ? 60 : 44} className="transition duration-500 group-hover:scale-[1.03]" />

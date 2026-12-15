@@ -38,7 +38,7 @@ const Header = forwardRef<HTMLElement, Props>(function Header({ activeMenuId, on
 
   return (
     <header ref={ref} className="safe-t sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 pt-3 sm:px-6">
+      <div className="mx-auto flex max-w-[1240px] items-center gap-2 px-4 pt-3 sm:gap-3 sm:px-6">
         <button
           type="button"
           onClick={onHome}
@@ -46,9 +46,9 @@ const Header = forwardRef<HTMLElement, Props>(function Header({ activeMenuId, on
           onPointerUp={endPress}
           onPointerLeave={endPress}
           onContextMenu={(e) => e.preventDefault()}
-          className="flex min-w-0 flex-1 items-center gap-3 text-start"
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-start sm:gap-3"
         >
-          <Monogram s={s} size={46} className={s.logo ? 'border border-line' : ''} />
+          <Monogram s={s} size={44} className={s.logo ? 'border border-line' : ''} />
           <span className="min-w-0">
             <span className="block truncate font-display text-[21px] font-semibold leading-tight text-brand">{tl(s.name)}</span>
             <span className="flex items-center gap-1.5 text-[13px] text-muted">
@@ -83,10 +83,10 @@ const Header = forwardRef<HTMLElement, Props>(function Header({ activeMenuId, on
         <button
           type="button"
           onClick={toggle}
-          className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-line bg-white px-3 text-[15px] font-medium sm:px-4"
+          className="flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-full border border-line bg-white text-[15px] font-medium sm:w-auto sm:px-4"
           lang={lang === 'ar' ? 'en' : 'ar'}
         >
-          <Globe size={18} />
+          <Globe size={18} className="hidden sm:block" />
           <span className="hidden sm:inline">{lang === 'ar' ? 'English' : 'العربية'}</span>
           <span className="sm:hidden">{lang === 'ar' ? 'EN' : 'ع'}</span>
         </button>
@@ -94,7 +94,7 @@ const Header = forwardRef<HTMLElement, Props>(function Header({ activeMenuId, on
           <button
             type="button"
             onClick={onOrder}
-            className="flex h-11 shrink-0 items-center gap-2 rounded-full bg-brand ps-4 pe-1.5 text-[15px] font-medium text-brand-ink"
+            className="flex h-11 shrink-0 items-center gap-2 rounded-full bg-brand pe-1.5 ps-3 text-[15px] font-medium text-brand-ink sm:ps-4"
           >
             <ShoppingBag size={18} />
             <span className="hidden sm:inline">{cart.count ? money(sum.total, s, lang) : t('yourOrder')}</span>

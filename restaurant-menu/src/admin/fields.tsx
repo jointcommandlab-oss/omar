@@ -77,11 +77,11 @@ export function NumberInput({ value, onChange, min = 0, step = 1, suffix, classN
         min={min}
         step={step}
         dir="ltr"
-        className={`${inputCls} ${suffix ? 'pe-14' : ''}`}
+        className={`${inputCls} ${suffix ? 'pr-14' : ''}`}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value === '' ? undefined : Math.max(min, Number(e.target.value)))}
       />
-      {suffix && <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-[14px] text-muted">{suffix}</span>}
+      {suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-muted">{suffix}</span>}
     </span>
   );
 }

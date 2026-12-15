@@ -113,7 +113,7 @@ export default function AiTab() {
         d.menus = d.menus.filter((m) => m.categoryIds.length > 0);
       }
     });
-    setDone(review.kind === 'import' ? a(`أُضيف ${n} صنف إلى المنيو ✓`, `${n} items added to the menu ✓`) : a(`تم تحسين ${n} صنف ✓`, `${n} items polished ✓`));
+    setDone(review.kind === 'import' ? a(`تم تحديث المنيو: ${n} صنف ✓`, `Menu updated: ${n} items ✓`) : a(`تم تحسين ${n} صنف ✓`, `${n} items polished ✓`));
     setReview(null);
     setPhotos([]);
     setReplaceAll(false);

@@ -3,6 +3,7 @@ import type { Settings } from '../types';
 import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
 import { useAI } from '../lib/ai';
+import { useCart } from '../lib/cart';
 import { openState } from '../lib/format';
 import { ArchPattern, CupArt, Monogram, Wordmark } from './art';
 
@@ -35,6 +36,7 @@ export function Welcome({ onStart }: { onStart: () => void }) {
   const { data } = useData();
   const { t, tl, lang, setLang } = useLang();
   const { sample } = useAI();
+  const { linkTable } = useCart();
   const s = data.settings;
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-brand text-brand-ink">
@@ -62,7 +64,14 @@ export function Welcome({ onStart }: { onStart: () => void }) {
           </>
         )}
         {tl(s.tagline) && <p className="mt-5 max-w-md text-[17px] leading-relaxed opacity-85 sm:text-[19px]">{tl(s.tagline)}</p>}
-        <OpenStatus s={s} className="mt-5 rounded-full bg-white/10 px-4 py-2 text-[15px]" />
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+          <OpenStatus s={s} className="rounded-full bg-white/10 px-4 py-2 text-[15px]" />
+          {linkTable && (
+            <span className="rounded-full bg-page/90 px-4 py-2 text-[15px] font-semibold text-brand">
+              {t('table')} {linkTable}
+            </span>
+          )}
+        </div>
         <div className="mt-9 flex w-full max-w-sm flex-col gap-3">
           <button type="button" onClick={onStart} className="h-16 rounded-full bg-page text-[19px] font-semibold text-brand shadow-pop transition active:scale-[.98]">
             {t('viewMenu')}
