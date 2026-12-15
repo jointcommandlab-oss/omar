@@ -3,6 +3,7 @@ import type { Item } from '../types';
 import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
 import { useCart } from '../lib/cart';
+import { useAI } from '../lib/ai';
 import { session } from '../lib/db';
 import { money, totals } from '../lib/format';
 import Header from './Header';
@@ -10,6 +11,7 @@ import ItemSheet from './ItemSheet';
 import OrderDrawer from './OrderDrawer';
 import WaiterView from './WaiterView';
 import Search from './Search';
+import Barista from './Barista';
 import { Welcome } from './Welcome';
 import { CategoryPills, FullMenu, MenuHome, scrollToCat } from './MenuViews';
 import { Toast, useOverlay } from './ui';
@@ -58,6 +60,9 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
   const [search, setSearch] = useState(false);
   const [toast, setToast] = useState('');
   const [idle, setIdle] = useState(false);
+  /** Open AI chat; the string is a first question to send ('' = none). */
+  const [ask, setAsk] = useState<string | null>(null);
+  const { sample } = useAI();
   const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => session.set('started', started), [started]);
@@ -101,6 +106,7 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
     setOrderOpen(false);
     setWaiter(false);
     setSearch(false);
+    setAsk(null);
     setLang(s.defaultLang);
     if (s.showWelcome) setStarted(false);
     if (location.hash) location.hash = '';
@@ -128,7 +134,8 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
   }, [s.idleMinutes]);
 
   const sum = totals(cart.lines, data);
-  const overlay = !!(openItem || orderOpen || waiter || search);
+  const overlay = !!(openItem || orderOpen || waiter || search || ask !== null);
+  const onAsk = sample ? () => setAsk('') : undefined;
 
   if (!started) {
     return (
@@ -152,6 +159,7 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
         onOrder={() => setOrderOpen(true)}
         onSearch={() => setSearch(true)}
         onHome={goHome}
+        onAsk={onAsk}
         below={fullMenu ? <CategoryPills menu={menu} active={activeCat} onPick={(id) => { setActiveCat(id); scrollToCat(id, headerRef.current); }} /> : undefined}
       />
       {fullMenu ? (
@@ -172,6 +180,7 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
           onOpen={setOpenItem}
           onQuickAdd={quickAdd}
           onOrder={() => setOrderOpen(true)}
+          onAsk={onAsk}
         />
       )}
 
@@ -200,10 +209,26 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
           }}
         />
       )}
+      {ask !== null && !openItem && (
+        <Barista
+          initial={ask || undefined}
+          onClose={() => setAsk(null)}
+          onOpen={(i) => setOpenItem(i)}
+          onQuickAdd={quickAdd}
+        />
+      )}
       {openItem && (
         <ItemSheet
           key={openItem.id}
           item={data.items.find((i) => i.id === openItem.id) ?? openItem}
+          onAsk={
+            sample && ask === null
+              ? (q) => {
+                  setOpenItem(null);
+                  setAsk(q);
+                }
+              : undefined
+          }
           onClose={() => setOpenItem(null)}
           onAdded={() => {
             setOpenItem(null);

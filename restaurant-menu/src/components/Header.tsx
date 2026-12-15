@@ -1,10 +1,10 @@
 import { forwardRef, useRef, type ReactNode } from 'react';
-import { Globe, Search, ShoppingBag } from 'lucide-react';
+import { Globe, Search, ShoppingBag, Sparkles } from 'lucide-react';
 import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
 import { useCart } from '../lib/cart';
 import { money, openState, totals } from '../lib/format';
-import { Photo } from './ui';
+import { Monogram } from './art';
 
 interface Props {
   activeMenuId: string;
@@ -12,10 +12,12 @@ interface Props {
   onOrder: () => void;
   onSearch: () => void;
   onHome: () => void;
+  /** Opens the AI barista; absent when AI is not available. */
+  onAsk?: () => void;
   below?: ReactNode;
 }
 
-const Header = forwardRef<HTMLElement, Props>(function Header({ activeMenuId, onMenu, onOrder, onSearch, onHome, below }, ref) {
+const Header = forwardRef<HTMLElement, Props>(function Header({ activeMenuId, onMenu, onOrder, onSearch, onHome, onAsk, below }, ref) {
   const { data } = useData();
   const { t, tl, lang, toggle } = useLang();
   const cart = useCart();
@@ -35,7 +37,7 @@ const Header = forwardRef<HTMLElement, Props>(function Header({ activeMenuId, on
   const endPress = () => window.clearTimeout(press.current);
 
   return (
-    <header ref={ref} className="safe-t sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
+    <header ref={ref} className="safe-t sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-[1240px] items-center gap-3 px-4 pt-3 sm:px-6">
         <button
           type="button"
@@ -46,11 +48,9 @@ const Header = forwardRef<HTMLElement, Props>(function Header({ activeMenuId, on
           onContextMenu={(e) => e.preventDefault()}
           className="flex min-w-0 flex-1 items-center gap-3 text-start"
         >
-          <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-line bg-white">
-            {s.logo ? <img src={s.logo} alt="" className="h-full w-full object-contain" /> : <Photo alt="" icon="Utensils" iconSize={22} />}
-          </span>
+          <Monogram s={s} size={46} className={s.logo ? 'border border-line' : ''} />
           <span className="min-w-0">
-            <span className="block truncate font-display text-[19px] leading-tight">{tl(s.name)}</span>
+            <span className="block truncate font-display text-[21px] font-semibold leading-tight text-brand">{tl(s.name)}</span>
             <span className="flex items-center gap-1.5 text-[13px] text-muted">
               <span className={`h-2 w-2 rounded-full ${st.open ? 'bg-[#2e9e5b]' : 'bg-[#c0392b]'}`} />
               {st.open ? t('openNow') : t('closedNow')}
@@ -62,6 +62,16 @@ const Header = forwardRef<HTMLElement, Props>(function Header({ activeMenuId, on
             </span>
           </span>
         </button>
+        {onAsk && (
+          <button
+            type="button"
+            onClick={onAsk}
+            className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-brand-line bg-brand-soft px-3 text-[15px] font-medium text-brand sm:px-4"
+          >
+            <Sparkles size={18} />
+            <span className="hidden md:inline">{lang === 'ar' ? 'اسأل المساعد' : 'Ask AI'}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onSearch}
@@ -88,14 +98,14 @@ const Header = forwardRef<HTMLElement, Props>(function Header({ activeMenuId, on
           >
             <ShoppingBag size={18} />
             <span className="hidden sm:inline">{cart.count ? money(sum.total, s, lang) : t('yourOrder')}</span>
-            <span key={cart.count} className="anim-pop grid h-8 min-w-8 place-items-center rounded-full bg-white px-2 text-[14px] text-ink tabular-nums">
+            <span key={cart.count} className="anim-pop grid h-8 min-w-8 place-items-center rounded-full bg-page px-2 text-[14px] font-semibold text-brand tabular-nums">
               {cart.count}
             </span>
           </button>
         )}
       </div>
       {menus.length > 1 ? (
-        <nav className="no-scrollbar mx-auto flex max-w-[1240px] gap-1 overflow-x-auto px-2 sm:px-4" aria-label={t('menus')}>
+        <nav className="no-scrollbar mx-auto flex max-w-[1240px] gap-2 overflow-x-auto px-4 pb-3 pt-3 sm:px-6" aria-label={t('menus')}>
           {menus.map((m) => {
             const on = m.id === activeMenuId;
             return (
@@ -104,10 +114,9 @@ const Header = forwardRef<HTMLElement, Props>(function Header({ activeMenuId, on
                 type="button"
                 onClick={() => onMenu(m.id)}
                 aria-current={on}
-                className={`relative shrink-0 px-3 pb-3 pt-3 text-[15px] transition ${on ? 'font-semibold text-ink' : 'text-muted hover:text-ink'}`}
+                className={`h-11 shrink-0 rounded-full px-5 font-display text-[17px] transition ${on ? 'bg-brand font-semibold text-brand-ink shadow-sm' : 'bg-sand/70 text-ink hover:bg-sand'}`}
               >
                 {tl(m.name)}
-                <span className={`absolute inset-x-3 bottom-0 h-[3px] rounded-full ${on ? 'bg-brand' : 'bg-transparent'}`} />
               </button>
             );
           })}

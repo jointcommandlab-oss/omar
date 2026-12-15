@@ -23,10 +23,13 @@ const Ctx = createContext<CartCtx | null>(null);
 const lineKey = (l: Omit<CartLine, 'key'>) =>
   [l.itemId, Object.keys(l.choices).sort().map((g) => `${g}:${[...l.choices[g]].sort().join('+')}`).join('|'), l.note.trim()].join('#');
 
-function tableFromLink(): string {
+/** Table number from the QR link: #table-12 (works everywhere) or ?table=12 (normal web hosts). */
+export function tableFromLink(hash = location.hash, search = location.search): string {
+  const h = /^#?(?:table|t)-([A-Za-z0-9]{1,12})$/.exec(hash);
+  if (h) return h[1];
   try {
-    const q = new URLSearchParams(location.search).get('table') || new URLSearchParams(location.search).get('t');
-    return (q ?? '').slice(0, 12);
+    const q = new URLSearchParams(search).get('table') || new URLSearchParams(search).get('t');
+    return (q ?? '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 12);
   } catch {
     return '';
   }
@@ -37,7 +40,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [lines, setLines] = useState<CartLine[]>(() => session.get<CartLine[]>('cart', []));
   const [typedTable, setTypedTable] = useState(() => session.get('table', ''));
   const [note, setNote] = useState(() => session.get('note', ''));
-  const linkTable = useMemo(tableFromLink, []);
+  // Remembered for the visit, so moving around the menu (which changes the hash) keeps the table.
+  const linkTable = useMemo(() => {
+    const t = tableFromLink() || session.get('linkTable', '');
+    session.set('linkTable', t);
+    return t;
+  }, []);
 
   useEffect(() => session.set('cart', lines), [lines]);
   useEffect(() => session.set('table', typedTable), [typedTable]);

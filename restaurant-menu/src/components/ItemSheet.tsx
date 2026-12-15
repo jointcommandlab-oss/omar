@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Flame, Maximize2 } from 'lucide-react';
+import { Check, Flame, Maximize2, Sparkles } from 'lucide-react';
 import type { Item, ModifierGroup } from '../types';
 import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
@@ -26,7 +26,7 @@ function groupHint(g: ModifierGroup, t: (k: 'required' | 'optional' | 'chooseOne
   return parts.join(' · ');
 }
 
-export default function ItemSheet({ item, onClose, onAdded }: { item: Item; onClose: () => void; onAdded: () => void }) {
+export default function ItemSheet({ item, onClose, onAdded, onAsk }: { item: Item; onClose: () => void; onAdded: () => void; onAsk?: (question: string) => void }) {
   const { data } = useData();
   const { t, tl, lang } = useLang();
   const cart = useCart();
@@ -97,9 +97,9 @@ export default function ItemSheet({ item, onClose, onAdded }: { item: Item; onCl
               ))}
             </div>
           )}
-          <h2 className="font-display text-[30px] leading-[1.15] sm:text-[34px]">{name}</h2>
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[17px]">
-            <span className="font-medium tabular-nums">{money(item.price, s, lang)}</span>
+          <h2 className="font-display text-[30px] font-semibold leading-[1.15] sm:text-[36px]">{name}</h2>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[18px]">
+            <span className="font-semibold text-brand tabular-nums">{money(item.price, s, lang)}</span>
             {item.calories != null && item.calories > 0 && (
               <span className="flex items-center gap-1 rounded-full bg-[#fff3cd] px-2.5 py-0.5 text-[13px] text-[#7a5a00]">
                 <Flame size={13} />
@@ -108,6 +108,16 @@ export default function ItemSheet({ item, onClose, onAdded }: { item: Item; onCl
             )}
           </div>
           {tl(item.description) && <p className="mt-3 max-w-prose text-[16px] leading-relaxed text-muted">{tl(item.description)}</p>}
+          {onAsk && (
+            <button
+              type="button"
+              onClick={() => onAsk(lang === 'ar' ? `وش يناسب مع ${name}؟ وهل فيه شي لازم أعرفه عنه؟` : `What goes well with the ${name}? Anything I should know about it?`)}
+              className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-brand-soft px-4 text-[14px] font-medium text-brand"
+            >
+              <Sparkles size={15} />
+              {lang === 'ar' ? 'اسأل المساعد: وش يناسب معه؟' : 'Ask AI: what goes with it?'}
+            </button>
+          )}
 
           {allergens.length > 0 && (
             <section className="mt-5">

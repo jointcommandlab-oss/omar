@@ -1,6 +1,6 @@
 // Offline support: keeps the menu working on the iPad when the Wi-Fi drops.
 // Network first (so a newly published menu shows at once), cache as fallback.
-const CACHE = 'menu-v1';
+const CACHE = 'offcafe-v2';
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icon.svg'])));

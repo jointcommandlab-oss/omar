@@ -9,16 +9,22 @@ const item = (en: string) => data.items.find((i) => i.name.en === en)!;
 
 describe('prices', () => {
   it('adds paid add-ons to the dish price', () => {
-    const grill = item('Mixed grill');
-    expect(unitPrice(grill, { choices: { 'g-side': ['o-truffle'] } }, data.modifierGroups)).toBe(105);
-    expect(unitPrice(grill, { choices: { 'g-side': ['o-fries'] } }, data.modifierGroups)).toBe(98);
+    const burger = item('Classic beef burger');
+    expect(unitPrice(burger, { choices: { 'g-burger-side': ['o-sweet-fries'], 'g-burger-extras': ['o-patty'] } }, data.modifierGroups)).toBe(57);
+    expect(unitPrice(burger, { choices: { 'g-burger-side': ['o-fries'] } }, data.modifierGroups)).toBe(39);
   });
 
   it('shows VAT inside prices when they include it', () => {
-    const t = totals([{ key: 'a', itemId: item('Mixed grill').id, qty: 1, choices: { 'g-side': ['o-truffle'] }, note: '' }, { key: 'b', itemId: item('Arabic coffee').id, qty: 1, choices: {}, note: '' }], data);
-    expect(t.subtotal).toBe(130);
-    expect(t.total).toBe(130);
-    expect(t.vat).toBe(6.19);
+    const t = totals(
+      [
+        { key: 'a', itemId: item('Classic beef burger').id, qty: 1, choices: { 'g-burger-side': ['o-sweet-fries'] }, note: '' },
+        { key: 'b', itemId: item('Spanish latte').id, qty: 1, choices: {}, note: '' },
+      ],
+      data,
+    );
+    expect(t.subtotal).toBe(63);
+    expect(t.total).toBe(63);
+    expect(t.vat).toBe(3);
     expect(t.count).toBe(2);
   });
 
@@ -26,11 +32,11 @@ describe('prices', () => {
     const d = copy(data);
     d.settings.pricesIncludeVat = false;
     d.settings.serviceFeePct = 10;
-    const t = totals([{ key: 'a', itemId: item('Arabic coffee').id, qty: 2, choices: {}, note: '' }], d);
-    expect(t.subtotal).toBe(50);
-    expect(t.service).toBe(5);
-    expect(t.vat).toBe(2.75);
-    expect(t.total).toBe(57.75);
+    const t = totals([{ key: 'a', itemId: item('Spanish latte').id, qty: 2, choices: {}, note: '' }], d);
+    expect(t.subtotal).toBe(40);
+    expect(t.service).toBe(4);
+    expect(t.vat).toBe(2.2);
+    expect(t.total).toBe(46.2);
   });
 
   it('formats money per language', () => {
@@ -42,14 +48,14 @@ describe('prices', () => {
 
 describe('required choices', () => {
   it('flags a required group until it is picked', () => {
-    const steak = item('Rib-eye steak');
-    expect(choiceErrors(steak, {}, data.modifierGroups)).toEqual(['g-doneness', 'g-side']);
-    expect(choiceErrors(steak, { 'g-doneness': ['o-m'], 'g-side': ['o-rice'] }, data.modifierGroups)).toEqual([]);
+    const eggs = item('Eggs your way');
+    expect(choiceErrors(eggs, {}, data.modifierGroups)).toEqual(['g-egg-style', 'g-bread']);
+    expect(choiceErrors(eggs, { 'g-egg-style': ['o-poached'], 'g-bread': ['o-sourdough'] }, data.modifierGroups)).toEqual([]);
   });
 
   it('flags picking more than the limit', () => {
-    const burger = item('Sufra burger');
-    expect(choiceErrors(burger, { 'g-doneness': ['o-m'], 'g-burger': ['o-cheese', 'o-jalapeno', 'o-bun-egg', 'o-patty'] }, data.modifierGroups)).toEqual(['g-burger']);
+    const burger = item('Classic beef burger');
+    expect(choiceErrors(burger, { 'g-burger-side': ['o-fries'], 'g-burger-extras': ['o-cheddar', 'o-jalapeno', 'o-bun-egg', 'o-patty'] }, data.modifierGroups)).toEqual(['g-burger-extras']);
   });
 });
 
@@ -82,8 +88,8 @@ describe('search and colours', () => {
     expect(norm('أومليت')).toBe(norm('اومليت'));
   });
   it('picks readable text on the brand colour', () => {
-    expect(inkOn('#14595b')).toBe('#ffffff');
-    expect(inkOn('#f3e2b3')).toBe('#1d1d1b');
+    expect(inkOn('#6e1a2c')).toBe('#fbf6ef');
+    expect(inkOn('#f3e2b3')).toBe('#2a1a1d');
   });
 });
 

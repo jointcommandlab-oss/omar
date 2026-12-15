@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Copy, EyeOff, Pencil, Plus, Search, Star } from 'lucide-react';
+import { Copy, EyeOff, Loader2, Pencil, Plus, Search, Sparkles, Star } from 'lucide-react';
 import type { Item } from '../types';
 import { copy, useData } from '../lib/store';
 import { useA, useLang } from '../lib/i18n';
@@ -7,6 +7,8 @@ import { money, norm, uid } from '../lib/format';
 import { dishPhoto } from '../lib/image';
 import { ALLERGENS, BADGES, FOOD_ICONS } from '../lib/icons';
 import { Confirm, Photo } from '../components/ui';
+import { AI_GONE, aiErrorText, improveItem, useAI, type Proposal } from '../lib/ai';
+import { errCode } from '../lib/claude';
 import { btnGhost, btnPrimary, Card, DeleteButton, Field, ImageInput, inputCls, MoveButtons, NumberInput, Panel, TextPair, Toggle } from './fields';
 
 function blankItem(categoryId: string): Item {
@@ -23,11 +25,34 @@ function blankItem(categoryId: string): Item {
 }
 
 function ItemForm({ initial, isNew, onClose }: { initial: Item; isNew: boolean; onClose: () => void }) {
-  const { data, update } = useData();
+  const { data, update, savePhoto } = useData();
   const a = useA();
-  const { tl } = useLang();
+  const { tl, lang } = useLang();
+  const { sample, disable } = useAI();
   const [it, setIt] = useState<Item>(initial);
   const [ask, setAsk] = useState(false);
+  const [ai, setAi] = useState<{ busy: boolean; err: string; prop: Proposal | null }>({ busy: false, err: '', prop: null });
+
+  const runAI = async () => {
+    if (!sample || ai.busy) return;
+    if (!it.name.ar.trim() && !it.name.en.trim()) {
+      setAi({ busy: false, err: a('اكتب اسم الصنف أولاً، ولو كلمة واحدة.', 'Type the dish name first, even one word.'), prop: null });
+      return;
+    }
+    setAi({ busy: true, err: '', prop: null });
+    try {
+      setAi({ busy: false, err: '', prop: await improveItem(sample, data, it) });
+    } catch (e) {
+      setAi({ busy: false, err: aiErrorText(e, lang), prop: null });
+      if (AI_GONE.has(errCode(e))) disable();
+    }
+  };
+  const acceptAI = () => {
+    const p = ai.prop;
+    if (!p) return;
+    setIt((x) => ({ ...x, name: p.name, description: p.description, allergens: p.allergens, badges: p.badges, icon: x.image ? x.icon : p.icon ?? x.icon }));
+    setAi({ busy: false, err: '', prop: null });
+  };
   const set = <K extends keyof Item>(k: K, v: Item[K]) => setIt((x) => ({ ...x, [k]: v }));
   const toggleIn = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
   const valid = (it.name.ar.trim() || it.name.en.trim()) && it.categoryId;
@@ -68,7 +93,8 @@ function ItemForm({ initial, isNew, onClose }: { initial: Item; isNew: boolean; 
           value={it.image}
           onFile={async (f) => {
             const p = await dishPhoto(f);
-            setIt((x) => ({ ...x, ...p }));
+            const [image, thumb] = await Promise.all([savePhoto(p.image), savePhoto(p.thumb)]);
+            setIt((x) => ({ ...x, image, thumb }));
           }}
           onClear={() => setIt((x) => ({ ...x, image: undefined, thumb: undefined }))}
           hint={a('صورة أفقية واضحة تعطي أفضل شكل. تُصغَّر تلقائياً.', 'A clear landscape photo looks best. It is resized for you.')}
@@ -93,6 +119,43 @@ function ItemForm({ initial, isNew, onClose }: { initial: Item; isNew: boolean; 
         )}
       </Card>
       <Card>
+        {sample && (
+          <div className="rounded-2xl border border-brand-line bg-brand-soft/60 p-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="min-w-0 flex-1 text-[14px] text-ink">
+                {a('اكتب اسماً مختصراً (مثل «برجر») ودع الذكاء الاصطناعي يكتب اسماً ووصفاً مرتباً بالعربي والإنجليزي ويقترح مسببات الحساسية.', 'Type a short name (like “burger”) and let AI write a neat name and description in Arabic and English, and suggest allergens.')}
+              </p>
+              <button type="button" onClick={runAI} disabled={ai.busy} className="flex h-11 shrink-0 items-center gap-2 rounded-full bg-brand px-4 text-[15px] font-medium text-brand-ink disabled:opacity-60">
+                {ai.busy ? <Loader2 size={17} className="animate-spin" /> : <Sparkles size={17} />}
+                {ai.busy ? a('يكتب…', 'Writing…') : a('حسّن بالذكاء الاصطناعي', 'Improve with AI')}
+              </button>
+            </div>
+            {ai.err && <p className="mt-2 text-[14px] text-[#b3261e]">{ai.err}</p>}
+            {ai.prop && (
+              <div className="anim-rise mt-3 space-y-2 rounded-xl bg-white p-4 text-[15px]">
+                <p className="font-semibold">{ai.prop.name.ar} · <span lang="en">{ai.prop.name.en}</span></p>
+                <p className="text-muted">{ai.prop.description.ar}</p>
+                <p className="text-muted" lang="en" dir="ltr">{ai.prop.description.en}</p>
+                <p className="text-[13px] text-muted">
+                  {a('يحتوي على: ', 'Contains: ')}
+                  {ai.prop.allergens.map((x) => tl(ALLERGENS.find((al) => al.id === x)?.name)).join('، ') || a('لا شيء', 'nothing listed')}
+                  {ai.prop.badges.length > 0 && ` · ${ai.prop.badges.map((x) => tl(BADGES.find((b) => b.id === x)?.name)).join('، ')}`}
+                </p>
+                <div className="flex gap-2 pt-1">
+                  <button type="button" onClick={acceptAI} className="h-10 rounded-full bg-brand px-4 text-[14px] font-medium text-brand-ink">
+                    {a('اعتمد', 'Use this')}
+                  </button>
+                  <button type="button" onClick={runAI} className="h-10 rounded-full border border-line px-4 text-[14px]">
+                    {a('اقتراح آخر', 'Try again')}
+                  </button>
+                  <button type="button" onClick={() => setAi({ busy: false, err: '', prop: null })} className="h-10 rounded-full px-3 text-[14px] text-muted">
+                    {a('تجاهل', 'Dismiss')}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         <TextPair label={a('اسم الطبق', 'Name')} value={it.name} onChange={(v) => set('name', v)} required />
         <TextPair label={a('الوصف', 'Description')} value={it.description} onChange={(v) => set('description', v)} multiline />
         <div className="grid gap-4 sm:grid-cols-3">

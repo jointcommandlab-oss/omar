@@ -1,7 +1,7 @@
 import {
   Apple, Bean, Beef, Cake, CakeSlice, Carrot, Citrus, Coffee, CookingPot, Croissant, CupSoda, Dessert, Droplet, Drumstick, Egg,
   EggFried, Fish, Flame, FlaskConical, GlassWater, IceCreamCone, Leaf, LeafyGreen, Milk, Nut, Pizza, Popcorn, Salad, Sandwich,
-  Shell, Soup, Sparkles, Sprout, Star, ChefHat, Utensils, Vegan, Wheat, WheatOff, Cookie, Donut, Grape, Cherry, Banana,
+  Shell, Soup, Sparkles, Sprout, Star, ChefHat, Utensils, Vegan, Wheat, WheatOff, Cookie, Donut, Grape, Cherry, Banana, Snowflake, Martini,
   type LucideIcon,
 } from 'lucide-react';
 import type { AllergenId, BadgeId, L } from '../types';
@@ -9,7 +9,7 @@ import type { AllergenId, BadgeId, L } from '../types';
 /** Icons used when a dish or category has no photo yet. */
 export const FOOD_ICONS: Record<string, LucideIcon> = {
   Utensils, EggFried, Egg, Croissant, CookingPot, Soup, Salad, LeafyGreen, Beef, Drumstick, Fish, Sandwich, Pizza, Popcorn,
-  CakeSlice, Cake, Cookie, Donut, Dessert, IceCreamCone, Coffee, Leaf, Citrus, Apple, Grape, Cherry, Banana, GlassWater, CupSoda, Milk,
+  CakeSlice, Cake, Cookie, Donut, Dessert, IceCreamCone, Coffee, Snowflake, Leaf, Citrus, Apple, Grape, Cherry, Banana, GlassWater, Martini, CupSoda, Milk,
 };
 
 export const foodIcon = (name?: string): LucideIcon => (name && FOOD_ICONS[name]) || Utensils;
@@ -41,7 +41,7 @@ export const BADGES: { id: BadgeId; name: L; Icon: LucideIcon; tone: string }[] 
 
 export const toneClass: Record<string, string> = {
   brand: 'bg-brand text-brand-ink',
-  gold: 'bg-[#f3e2b3] text-[#6b4e00]',
-  red: 'bg-[#fbe0dc] text-[#9b2a1c]',
-  green: 'bg-[#e1efdf] text-[#2f5d2b]',
+  gold: 'bg-[#f1e2bf] text-[#6b4e00]',
+  red: 'bg-[#f8ddd8] text-[#962a1c]',
+  green: 'bg-[#e3eedd] text-[#2f5d2b]',
 };

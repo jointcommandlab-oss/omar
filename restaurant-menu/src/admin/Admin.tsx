@@ -1,83 +1,132 @@
-import { useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Check, CloudOff, Globe, Loader2, Lock, Undo2 } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, Check, Cloud, CloudOff, Globe, Loader2, Lock, Send, ShieldCheck, Undo2 } from 'lucide-react';
 import { useData } from '../lib/store';
 import { useA, useLang } from '../lib/i18n';
 import { session } from '../lib/db';
+import { useAI } from '../lib/ai';
+import { errCode } from '../lib/claude';
+import { getPin, pinIsDefault } from '../lib/pin';
+import { Confirm, Toast } from '../components/ui';
+import { Monogram } from '../components/art';
 import ItemsTab from './ItemsTab';
 import { CategoriesTab, MenusTab } from './StructureTabs';
 import ModifiersTab from './ModifiersTab';
 import SettingsTab from './SettingsTab';
 import QrTab from './QrTab';
 import BackupTab from './BackupTab';
+import AiTab from './AiTab';
+
+function Screen({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-page p-6">
+      <div className="w-full max-w-sm text-center">{children}</div>
+    </div>
+  );
+}
+
+function BackLink() {
+  const a = useA();
+  const { lang } = useLang();
+  const Back = lang === 'ar' ? ArrowRight : ArrowLeft;
+  return (
+    <a href="#" className="mt-8 inline-flex items-center gap-2 text-muted">
+      <Back size={17} />
+      {a('رجوع للمنيو', 'Back to the menu')}
+    </a>
+  );
+}
 
 function PinGate({ onOk }: { onOk: () => void }) {
   const { data } = useData();
   const a = useA();
-  const { lang } = useLang();
+  const want = getPin(data.settings.adminPin);
   const [pin, setPin] = useState('');
   const [bad, setBad] = useState(false);
-  const Back = lang === 'ar' ? ArrowRight : ArrowLeft;
   const press = (d: string) => {
     const next = (pin + d).slice(0, 8);
     setBad(false);
     setPin(next);
-    if (next === data.settings.adminPin) onOk();
-    else if (next.length >= data.settings.adminPin.length) {
+    if (next === want) onOk();
+    else if (next.length >= want.length) {
       setBad(true);
       setTimeout(() => setPin(''), 500);
     }
   };
   return (
-    <div className="grid min-h-dvh place-items-center bg-page p-6">
-      <div className="w-full max-w-xs text-center">
-        <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-brand text-brand-ink">
-          <Lock size={26} />
-        </span>
-        <h1 className="mt-4 text-[22px] font-semibold">{a('لوحة الإدارة', 'Admin panel')}</h1>
-        <p className="mt-1 text-muted">{a('أدخل الرمز', 'Enter your PIN')}</p>
-        <div className={`mt-5 flex justify-center gap-3 ${bad ? 'animate-pulse' : ''}`} aria-live="polite">
-          {Array.from({ length: Math.max(4, data.settings.adminPin.length) }).map((_, i) => (
-            <span key={i} className={`h-4 w-4 rounded-full ${i < pin.length ? (bad ? 'bg-[#b3261e]' : 'bg-brand') : 'bg-[#d6d4cc]'}`} />
-          ))}
-        </div>
-        {bad && <p className="mt-2 text-[14px] text-[#b3261e]">{a('رمز غير صحيح', 'Wrong PIN')}</p>}
-        <div className="mt-6 grid grid-cols-3 gap-3" dir="ltr">
-          {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) =>
-            k ? (
-              <button
-                key={i}
-                type="button"
-                onClick={() => (k === '⌫' ? setPin((p) => p.slice(0, -1)) : press(k))}
-                className="h-16 rounded-2xl bg-white text-[24px] shadow-card active:bg-brand-soft"
-                aria-label={k === '⌫' ? 'delete' : k}
-              >
-                {k}
-              </button>
-            ) : (
-              <span key={i} />
-            ),
-          )}
-        </div>
-        <a href="#" className="mt-8 inline-flex items-center gap-2 text-muted">
-          <Back size={17} />
-          {a('رجوع للمنيو', 'Back to the menu')}
-        </a>
-        {data.isSample && <p className="mt-4 text-[13px] text-muted">{a('الرمز الافتراضي: 1234 — غيّره من الإعدادات.', 'Default PIN: 1234 — change it in Settings.')}</p>}
+    <Screen>
+      <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-brand text-brand-ink">
+        <Lock size={26} />
+      </span>
+      <h1 className="mt-4 text-[22px] font-semibold">{a('لوحة الإدارة', 'Admin panel')}</h1>
+      <p className="mt-1 text-muted">{a('أدخل رمز القفل', 'Enter your PIN')}</p>
+      <div className={`mt-5 flex justify-center gap-3 ${bad ? 'animate-pulse' : ''}`} aria-live="polite">
+        {Array.from({ length: Math.max(4, want.length) }).map((_, i) => (
+          <span key={i} className={`h-4 w-4 rounded-full ${i < pin.length ? (bad ? 'bg-[#b3261e]' : 'bg-brand') : 'bg-sand'}`} />
+        ))}
       </div>
-    </div>
+      {bad && <p className="mt-2 text-[14px] text-[#b3261e]">{a('رمز غير صحيح', 'Wrong PIN')}</p>}
+      <div className="mt-6 grid grid-cols-3 gap-3" dir="ltr">
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) =>
+          k ? (
+            <button
+              key={i}
+              type="button"
+              onClick={() => (k === '⌫' ? setPin((p) => p.slice(0, -1)) : press(k))}
+              className="h-16 rounded-2xl bg-white text-[24px] shadow-card active:bg-brand-soft"
+              aria-label={k === '⌫' ? 'delete' : k}
+            >
+              {k}
+            </button>
+          ) : (
+            <span key={i} />
+          ),
+        )}
+      </div>
+      <BackLink />
+      {pinIsDefault(data.settings.adminPin) && <p className="mt-4 text-[13px] text-muted">{a('الرمز الافتراضي: 1234 — غيّره من الإعدادات.', 'Default PIN: 1234 — change it in Settings.')}</p>}
+    </Screen>
   );
 }
 
-type Tab = 'items' | 'categories' | 'menus' | 'modifiers' | 'settings' | 'qr' | 'backup';
+/** Inside Claude only the artifact's owner may edit: everyone else gets this. */
+function OwnerOnly() {
+  const { data } = useData();
+  const a = useA();
+  return (
+    <Screen>
+      <Monogram s={data.settings} size={72} className="mx-auto" />
+      <h1 className="mt-5 text-[22px] font-semibold">{a('الإدارة لمالك الحساب فقط', 'Admin is for the account owner only')}</h1>
+      <p className="mt-2 leading-relaxed text-muted">
+        {a('تعديل المنيو والأسعار متاح لصاحب المطعم من حسابه على Claude فقط.', 'Only the café owner, signed in to their Claude account, can change the menu and prices.')}
+      </p>
+      <BackLink />
+    </Screen>
+  );
+}
+
+function Connecting() {
+  const { saveState } = useData();
+  const a = useA();
+  const slow = saveState === 'offline';
+  return (
+    <Screen>
+      {slow ? <CloudOff className="mx-auto text-[#b3261e]" size={36} /> : <Loader2 className="mx-auto animate-spin text-brand" size={36} />}
+      <h1 className="mt-4 text-[20px] font-semibold">{slow ? a('تعذّر الوصول للحفظ السحابي', 'Cloud saving can’t be reached') : a('جارٍ مزامنة المنيو…', 'Syncing the menu…')}</h1>
+      {slow && <p className="mt-2 text-muted">{a('تأكد من الاتصال بالإنترنت وأنك مسجّل الدخول، ثم أعد فتح الصفحة.', 'Check the connection and that you are signed in, then reopen the page.')}</p>}
+      <BackLink />
+    </Screen>
+  );
+}
+
+type Tab = 'items' | 'categories' | 'menus' | 'modifiers' | 'ai' | 'settings' | 'qr' | 'backup';
 
 export default function Admin() {
-  const { saveState, undo, canUndo, data } = useData();
-  const a = useA();
-  const { lang, toggle } = useLang();
+  const { mode, role, synced } = useData();
   const [ok, setOk] = useState(() => session.get('admin', false));
-  const [tab, setTab] = useState<Tab>(() => session.get<Tab>('adminTab', 'items'));
-  const Back = lang === 'ar' ? ArrowRight : ArrowLeft;
-
+  if (mode === 'cloud') {
+    if (role === 'unknown') return <Connecting />;
+    if (role === 'guest') return <OwnerOnly />;
+  }
   if (!ok)
     return (
       <PinGate
@@ -87,21 +136,79 @@ export default function Admin() {
         }}
       />
     );
+  if (!synced) return <Connecting />;
+  return (
+    <Panel
+      onLock={() => {
+        session.set('admin', false);
+        setOk(false);
+      }}
+    />
+  );
+}
 
-  const tabs: { id: Tab; label: string }[] = [
+function Panel({ onLock }: { onLock: () => void }) {
+  const { saveState, undo, canUndo, data, mode, publish, unpublished } = useData();
+  const { sample } = useAI();
+  const a = useA();
+  const { lang, toggle } = useLang();
+  const [tab, setTab] = useState<Tab>(() => session.get<Tab>('adminTab', 'items'));
+  const [ask, setAsk] = useState(false);
+  const [pubState, setPubState] = useState<'' | 'busy' | string>('');
+  const [toast, setToast] = useState('');
+  const Back = lang === 'ar' ? ArrowRight : ArrowLeft;
+  const cloud = mode === 'cloud';
+
+  useEffect(() => {
+    const at = session.get<number>('justPublished', 0);
+    if (at && Date.now() - at < 120_000) {
+      session.set('justPublished', 0);
+      setToast(a('تم النشر للزبائن ✓', 'Published to guests ✓'));
+      window.setTimeout(() => setToast(''), 2600);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const doPublish = async () => {
+    if (!publish) return;
+    setAsk(false);
+    setPubState('busy');
+    try {
+      await publish();
+      // The page reloads to the new version by itself.
+    } catch (e) {
+      const c = errCode(e);
+      setPubState(
+        c === 'conflict'
+          ? ''
+          : c === 'not_writer' || c === 'not_granted'
+            ? a('النشر متاح لمالك الحساب فقط.', 'Only the account owner can publish.')
+            : c === 'rate_limited'
+              ? a('نشرت كثيراً خلال وقت قصير. جرّب بعد دقائق.', 'Published too often. Try again in a few minutes.')
+              : c === 'too_large'
+                ? a('المنيو كبير جداً للنشر.', 'The menu is too large to publish.')
+                : a('تعذّر النشر الآن. جرّب مرة أخرى.', 'Could not publish right now. Please try again.'),
+      );
+    }
+  };
+
+  const tabs: { id: Tab; label: string; hidden?: boolean }[] = [
     { id: 'items', label: a('الأصناف', 'Dishes') },
     { id: 'categories', label: a('الأقسام', 'Categories') },
     { id: 'menus', label: a('القوائم', 'Menus') },
     { id: 'modifiers', label: a('الإضافات', 'Add-ons') },
+    { id: 'ai', label: a('✨ الذكاء الاصطناعي', '✨ AI'), hidden: !sample },
     { id: 'settings', label: a('الإعدادات', 'Settings') },
     { id: 'qr', label: a('رموز QR', 'QR codes') },
-    { id: 'backup', label: a('النسخ الاحتياطي', 'Backup') },
+    { id: 'backup', label: cloud ? a('الحفظ والنسخ', 'Saving & backup') : a('النسخ الاحتياطي', 'Backup') },
   ];
+  const current = tabs.find((t) => t.id === tab && !t.hidden) ? tab : 'items';
   const body: Record<Tab, ReactNode> = {
     items: <ItemsTab />,
     categories: <CategoriesTab />,
     menus: <MenusTab />,
     modifiers: <ModifiersTab />,
+    ai: <AiTab />,
     settings: <SettingsTab />,
     qr: <QrTab />,
     backup: <BackupTab />,
@@ -114,13 +221,13 @@ export default function Admin() {
       </>
     ) : saveState === 'saved' ? (
       <>
-        <Check size={15} />
-        {a('محفوظ', 'Saved')}
+        {cloud ? <Cloud size={15} /> : <Check size={15} />}
+        {cloud ? a('محفوظ في حسابك', 'Saved to your account') : a('محفوظ', 'Saved')}
       </>
     ) : (
       <span className="flex items-center gap-1.5 text-[#b3261e]">
         <CloudOff size={15} />
-        {a('غير محفوظ', 'Not saved')}
+        {saveState === 'tooBig' ? a('المنيو كبير جداً', 'Menu too large') : a('غير محفوظ', 'Not saved')}
       </span>
     );
 
@@ -132,49 +239,93 @@ export default function Admin() {
             <Back size={17} />
             <span className="hidden sm:inline">{a('المنيو', 'Menu')}</span>
           </a>
-          <h1 className="min-w-0 flex-1 truncate text-[18px] font-semibold">{a('لوحة الإدارة', 'Admin')}</h1>
-          <span className="hidden items-center gap-1.5 text-[14px] text-muted sm:flex" role="status">
+          <h1 className="flex min-w-0 flex-1 items-center gap-2 truncate text-[18px] font-semibold">
+            {a('لوحة الإدارة', 'Admin')}
+            {cloud && (
+              <span className="hidden items-center gap-1 rounded-full bg-brand-soft px-2.5 py-0.5 text-[12px] font-medium text-brand md:inline-flex">
+                <ShieldCheck size={13} />
+                {a('مالك الحساب', 'Owner')}
+              </span>
+            )}
+          </h1>
+          <span className="hidden items-center gap-1.5 text-[14px] text-muted lg:flex" role="status">
             {status}
           </span>
-          <button type="button" onClick={undo} disabled={!canUndo} className="flex h-11 items-center gap-2 rounded-full border border-line px-4 text-[15px] disabled:opacity-30">
+          <button type="button" onClick={undo} disabled={!canUndo} className="flex h-11 items-center gap-2 rounded-full border border-line px-3 text-[15px] disabled:opacity-30 sm:px-4" aria-label={a('تراجع', 'Undo')}>
             <Undo2 size={17} />
             <span className="hidden sm:inline">{a('تراجع', 'Undo')}</span>
           </button>
+          {publish && (
+            <button
+              type="button"
+              onClick={() => setAsk(true)}
+              disabled={pubState === 'busy'}
+              className="relative flex h-11 items-center gap-2 rounded-full bg-brand px-4 text-[15px] font-medium text-brand-ink disabled:opacity-60"
+            >
+              {pubState === 'busy' ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
+              <span className="hidden sm:inline">{a('نشر للزبائن', 'Publish')}</span>
+              {unpublished && <span className="absolute -end-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-[#e0a526]" aria-label={a('تعديلات لم تُنشر', 'Unpublished changes')} />}
+            </button>
+          )}
           <button type="button" onClick={toggle} aria-label="language" className="grid h-11 w-11 place-items-center rounded-full border border-line">
             <Globe size={18} />
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              session.set('admin', false);
-              setOk(false);
-            }}
-            aria-label={a('قفل', 'Lock')}
-            className="grid h-11 w-11 place-items-center rounded-full bg-ink text-white"
-          >
+          <button type="button" onClick={onLock} aria-label={a('قفل', 'Lock')} className="grid h-11 w-11 place-items-center rounded-full bg-ink text-white">
             <Lock size={17} />
           </button>
         </div>
         <nav className="no-scrollbar mx-auto flex max-w-[1240px] gap-1 overflow-x-auto px-2 sm:px-4">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                setTab(t.id);
-                session.set('adminTab', t.id);
-              }}
-              aria-current={tab === t.id}
-              className={`relative shrink-0 px-3 py-3 text-[15px] ${tab === t.id ? 'font-semibold' : 'text-muted'}`}
-            >
-              {t.label}
-              {t.id === 'items' && <span className="ms-1.5 rounded-full bg-[#efeee9] px-1.5 text-[12px]">{data.items.length}</span>}
-              <span className={`absolute inset-x-3 bottom-0 h-[3px] rounded-full ${tab === t.id ? 'bg-brand' : ''}`} />
-            </button>
-          ))}
+          {tabs
+            .filter((t) => !t.hidden)
+            .map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setTab(t.id);
+                  session.set('adminTab', t.id);
+                }}
+                aria-current={current === t.id}
+                className={`relative shrink-0 px-3 py-3 text-[15px] ${current === t.id ? 'font-semibold text-brand' : 'text-muted'}`}
+              >
+                {t.label}
+                {t.id === 'items' && <span className="ms-1.5 rounded-full bg-sand px-1.5 text-[12px] text-ink">{data.items.length}</span>}
+                <span className={`absolute inset-x-3 bottom-0 h-[3px] rounded-full ${current === t.id ? 'bg-brand' : ''}`} />
+              </button>
+            ))}
         </nav>
       </header>
-      <main className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6">{body[tab]}</main>
+      {cloud && unpublished && publish && (
+        <div className="no-print border-b border-[#f0dca8] bg-[#fdf4dc]">
+          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 px-4 py-2.5 text-[14px] text-[#6b4e00] sm:px-6">
+            <span className="min-w-0 flex-1">
+              {a('تعديلاتك محفوظة وتظهر على أجهزتك. الزبائن على الرابط العام يرونها بعد «نشر للزبائن».', 'Your changes are saved and show on your devices. Guests on the public link see them after “Publish”.')}
+            </span>
+            <button type="button" onClick={() => setAsk(true)} className="h-9 rounded-full bg-[#6b4e00] px-4 text-[13px] font-medium text-white">
+              {a('انشر الآن', 'Publish now')}
+            </button>
+          </div>
+        </div>
+      )}
+      {pubState && pubState !== 'busy' && (
+        <p className="no-print mx-auto mt-4 max-w-[1240px] rounded-2xl bg-[#fbe9e7] px-4 py-3 text-[15px] text-[#8c2b1f] sm:mx-6 lg:mx-auto" role="alert">
+          {pubState}
+        </p>
+      )}
+      <main className="mx-auto max-w-[1240px] px-4 py-6 sm:px-6">{body[current]}</main>
+      {ask && (
+        <Confirm
+          danger={false}
+          text={a(
+            'نشر المنيو الحالي للزبائن؟ كل من يفتح الرابط العام أو يمسح رمز QR سيرى هذه النسخة. الصفحة ستُعاد تحميلها بعد النشر.',
+            'Publish the current menu to guests? Everyone on the public link or QR codes will see this version. The page reloads after publishing.',
+          )}
+          yes={a('نشر', 'Publish')}
+          onNo={() => setAsk(false)}
+          onYes={doPublish}
+        />
+      )}
+      {toast && <Toast text={toast} />}
     </div>
   );
 }

@@ -19,7 +19,7 @@ async function load(file: Blob): Promise<{ img: CanvasImageSource; w: number; h:
   return { img, w: img.naturalWidth, h: img.naturalHeight, done: () => URL.revokeObjectURL(url) };
 }
 
-export async function resizeImage(file: Blob, maxSide: number, type: 'image/jpeg' | 'image/png' = 'image/jpeg', quality = 0.82): Promise<string> {
+async function draw(file: Blob, maxSide: number, type: 'image/jpeg' | 'image/png'): Promise<HTMLCanvasElement> {
   const { img, w, h, done } = await load(file);
   const scale = Math.min(1, maxSide / Math.max(w, h));
   const cw = Math.max(1, Math.round(w * scale));
@@ -35,7 +35,28 @@ export async function resizeImage(file: Blob, maxSide: number, type: 'image/jpeg
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, cw, ch);
   done();
-  return canvas.toDataURL(type, quality);
+  return canvas;
+}
+
+export async function resizeImage(file: Blob, maxSide: number, type: 'image/jpeg' | 'image/png' = 'image/jpeg', quality = 0.82): Promise<string> {
+  return (await draw(file, maxSide, type)).toDataURL(type, quality);
+}
+
+/** Same, as a Blob (for sending to Claude). */
+export async function resizeToBlob(file: Blob, maxSide: number, quality = 0.85): Promise<Blob> {
+  const canvas = await draw(file, maxSide, 'image/jpeg');
+  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error('image'))), 'image/jpeg', quality));
+}
+
+/** A data: URL back into a Blob, without fetch (blocked in sandboxed pages). */
+export function dataUrlToBlob(url: string): Blob {
+  const [head, body = ''] = url.split(',', 2);
+  const type = /data:([^;,]+)/.exec(head)?.[1] ?? 'application/octet-stream';
+  const b64 = /;base64/.test(head);
+  const bin = b64 ? atob(body) : decodeURIComponent(body);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
 }
 
 /** Full photo for the dish page and a small one for the cards. */

@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import type { Settings } from '../types';
 import { useData } from '../lib/store';
-import { useA } from '../lib/i18n';
+import { useA, useLang } from '../lib/i18n';
 import { resizeImage } from '../lib/image';
+import { setPin as storePin } from '../lib/pin';
+import { THEMES } from '../lib/themes';
+import { tx } from '../lib/format';
 import { Card, Field, ImageInput, inputCls, NumberInput, TextPair, Toggle } from './fields';
 
-const SWATCHES = ['#14595b', '#1f3a5f', '#7b2d26', '#3d2b56', '#2f4f2f', '#8a5a00', '#1d1d1b', '#b04a2f'];
-
 export default function SettingsTab() {
-  const { data, update } = useData();
+  const { data, update, savePhoto } = useData();
   const a = useA();
+  const { lang } = useLang();
   const s = data.settings;
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) =>
     update((d) => {
@@ -38,7 +40,7 @@ export default function SettingsTab() {
             contain
             value={s.logo}
             hint={a('PNG بخلفية شفافة أفضل', 'PNG with a transparent background works best')}
-            onFile={async (f) => set('logo', await resizeImage(f, 512, 'image/png'))}
+            onFile={async (f) => set('logo', await savePhoto(await resizeImage(f, 512, 'image/png')))}
             onClear={() => set('logo', undefined)}
           />
           <ImageInput
@@ -46,7 +48,7 @@ export default function SettingsTab() {
             aspect="aspect-square"
             value={s.cover}
             hint={a('تظهر في شاشة الترحيب وأعلى المنيو', 'Shown on the welcome screen and the top of the menu')}
-            onFile={async (f) => set('cover', await resizeImage(f, 1800, 'image/jpeg', 0.8))}
+            onFile={async (f) => set('cover', await savePhoto(await resizeImage(f, 1800, 'image/jpeg', 0.8)))}
             onClear={() => set('cover', undefined)}
           />
         </div>
@@ -54,30 +56,39 @@ export default function SettingsTab() {
 
       <div className="space-y-5">
         <Card title={a('الألوان', 'Colours')}>
-          <Field label={a('اللون الأساسي', 'Brand colour')}>
-            <div className="flex flex-wrap items-center gap-2">
-              {SWATCHES.map((c) => (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {THEMES.map((th) => {
+              const on = s.brandColor.toLowerCase() === th.brand && s.pageColor.toLowerCase() === th.page;
+              return (
                 <button
-                  key={c}
+                  key={th.id}
                   type="button"
-                  aria-label={c}
-                  aria-pressed={s.brandColor === c}
-                  onClick={() => set('brandColor', c)}
-                  className={`h-11 w-11 rounded-full border-4 ${s.brandColor === c ? 'border-ink' : 'border-white'} shadow`}
-                  style={{ background: c }}
-                />
-              ))}
-              <input type="color" value={s.brandColor} onChange={(e) => set('brandColor', e.target.value)} className="h-11 w-16 cursor-pointer rounded-xl border border-line bg-white p-1" aria-label={a('لون مخصص', 'Custom colour')} />
-            </div>
-          </Field>
-          <Field label={a('لون الخلفية', 'Page colour')}>
-            <div className="flex items-center gap-2">
-              {['#f3f2ee', '#ffffff', '#f6f1e9', '#eef1f2'].map((c) => (
-                <button key={c} type="button" aria-label={c} aria-pressed={s.pageColor === c} onClick={() => set('pageColor', c)} className={`h-11 w-11 rounded-full border-4 shadow ${s.pageColor === c ? 'border-ink' : 'border-white'}`} style={{ background: c }} />
-              ))}
-              <input type="color" value={s.pageColor} onChange={(e) => set('pageColor', e.target.value)} className="h-11 w-16 cursor-pointer rounded-xl border border-line bg-white p-1" aria-label={a('لون مخصص', 'Custom colour')} />
-            </div>
-          </Field>
+                  aria-pressed={on}
+                  onClick={() =>
+                    update((d) => {
+                      d.settings.brandColor = th.brand;
+                      d.settings.pageColor = th.page;
+                    })
+                  }
+                  className={`overflow-hidden rounded-2xl border-2 text-start transition ${on ? 'border-ink shadow-card' : 'border-line'}`}
+                >
+                  <span className="flex h-16" style={{ background: th.page }}>
+                    <span className="m-2 flex-1 rounded-xl" style={{ background: th.brand }} />
+                    <span className="my-2 me-2 w-6 rounded-lg bg-white" />
+                  </span>
+                  <span className="block bg-white px-3 py-2 text-[14px] font-medium">{tx(th.name, lang)}</span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={a('اللون الأساسي (مخصص)', 'Main colour (custom)')}>
+              <input type="color" value={s.brandColor} onChange={(e) => set('brandColor', e.target.value)} className="h-12 w-full cursor-pointer rounded-xl border border-line bg-white p-1" />
+            </Field>
+            <Field label={a('لون الخلفية (مخصص)', 'Page colour (custom)')}>
+              <input type="color" value={s.pageColor} onChange={(e) => set('pageColor', e.target.value)} className="h-12 w-full cursor-pointer rounded-xl border border-line bg-white p-1" />
+            </Field>
+          </div>
         </Card>
 
         <Card title={a('الأسعار والضريبة', 'Prices & tax')}>
@@ -177,9 +188,12 @@ export default function SettingsTab() {
         <Toggle label={a('شاشة ترحيب عند البداية', 'Welcome screen at start')} checked={s.showWelcome} onChange={(v) => set('showWelcome', v)} />
       </Card>
 
-      <Card title={a('رمز دخول الإدارة', 'Admin PIN')}>
+      <Card title={a('رمز قفل الإدارة على هذا الجهاز', 'Admin PIN on this device')}>
         <p className="text-[14px] text-muted">
-          {a('يمنع الزبائن من فتح لوحة الإدارة على الآيباد. ليس حماية أمنية للبيانات.', 'Keeps guests out of the admin panel on the iPad. It does not secure the data.')}
+          {a(
+            'يمنع الزبائن من فتح لوحة الإدارة على آيباد المطعم. يُحفظ على هذا الجهاز فقط ولا يُنشر. داخل Claude، التعديل أصلاً مسموح لمالك الحساب وحده.',
+            'Keeps guests out of the admin panel on the café iPad. Kept on this device only, never published. Inside Claude, only the account owner can edit anyway.',
+          )}
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <Field label={a('رمز جديد (4 أرقام أو أكثر)', 'New PIN (4+ digits)')} className="flex-1">
@@ -190,9 +204,8 @@ export default function SettingsTab() {
             className="h-12 rounded-full bg-ink px-5 text-white disabled:opacity-30"
             disabled={pin.length < 4}
             onClick={() => {
-              set('adminPin', pin);
+              setPinMsg(storePin(pin) ? a('تم تغيير الرمز على هذا الجهاز', 'PIN changed on this device') : a('تعذّر حفظ الرمز على هذا الجهاز', 'Could not save the PIN on this device'));
               setPin('');
-              setPinMsg(a('تم تغيير الرمز', 'PIN changed'));
             }}
           >
             {a('تغيير', 'Change')}

@@ -114,14 +114,14 @@ export function mix(hex: string, withHex: string, amount: number): string {
   return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** White or near-black text, whichever reads better on the colour. */
+/** Warm white or deep brown text, whichever reads better on the colour. */
 export function inkOn(hex: string): string {
   const [r, g, b] = hexToRgb(hex).map((v) => {
     const c = v / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return lum > 0.45 ? '#1d1d1b' : '#ffffff';
+  return lum > 0.45 ? '#2a1a1d' : '#fbf6ef';
 }
 
 /** Arabic-friendly search: no diacritics, one form of alef/yaa/taa marbuta. */

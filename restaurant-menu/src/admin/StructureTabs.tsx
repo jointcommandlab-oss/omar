@@ -10,7 +10,7 @@ import { Confirm, Photo } from '../components/ui';
 import { btnGhost, btnPrimary, Card, DeleteButton, Field, ImageInput, inputCls, move, MoveButtons, Panel, TextPair, Toggle } from './fields';
 
 function CategoryForm({ initial, isNew, onClose }: { initial: Category; isNew: boolean; onClose: () => void }) {
-  const { data, update } = useData();
+  const { data, update, savePhoto } = useData();
   const a = useA();
   const { tl } = useLang();
   const [c, setC] = useState(initial);
@@ -77,7 +77,7 @@ function CategoryForm({ initial, isNew, onClose }: { initial: Category; isNew: b
           hint={a('إذا تركتها فارغة نستخدم صورة أول طبق في القسم.', 'Leave empty to use the first dish photo in the category.')}
           value={c.image}
           onFile={async (f) => {
-            const img = await resizeImage(f, 1200);
+            const img = await savePhoto(await resizeImage(f, 1200));
             setC((x) => ({ ...x, image: img }));
           }}
           onClear={() => setC((x) => ({ ...x, image: undefined }))}

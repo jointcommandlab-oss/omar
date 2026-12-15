@@ -2,8 +2,10 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { DataProvider, useData } from './lib/store';
 import { LangProvider } from './lib/i18n';
 import { CartProvider } from './lib/cart';
-import { inkOn, mix } from './lib/format';
+import { AIProvider } from './lib/ai';
+import { palette } from './lib/themes';
 import Guest from './components/Guest';
+import { CupArt } from './components/art';
 
 const Admin = lazy(() => import('./admin/Admin'));
 
@@ -23,36 +25,33 @@ function Theme() {
   const { brandColor, pageColor } = data.settings;
   useEffect(() => {
     const r = document.documentElement.style;
-    r.setProperty('--brand', brandColor);
-    r.setProperty('--brand-ink', inkOn(brandColor));
-    r.setProperty('--brand-soft', mix(brandColor, '#ffffff', 0.88));
-    r.setProperty('--brand-line', mix(brandColor, '#ffffff', 0.75));
-    r.setProperty('--page', pageColor || '#f3f2ee');
+    for (const [k, v] of Object.entries(palette(brandColor, pageColor || '#f4ede3'))) r.setProperty(k, v);
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', brandColor);
   }, [brandColor, pageColor]);
   useEffect(() => {
-    document.title = data.settings.name.ar || data.settings.name.en || document.title;
+    const { ar, en } = data.settings.name;
+    document.title = ar && en ? `${ar} · ${en}` : ar || en || document.title;
   }, [data.settings.name]);
   return null;
+}
+
+function Loading() {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-brand text-brand-ink">
+      <CupArt className="w-28 opacity-80" />
+    </div>
+  );
 }
 
 function Shell() {
   const { ready } = useData();
   const hash = useHash();
-  if (!ready) {
-    return (
-      <div className="grid min-h-dvh place-items-center bg-brand text-brand-ink">
-        <div className="h-1 w-40 overflow-hidden rounded-full bg-white/25">
-          <div className="h-full w-1/3 animate-pulse rounded-full bg-current" />
-        </div>
-      </div>
-    );
-  }
+  if (!ready) return <Loading />;
   return (
     <>
       <Theme />
       {hash === 'admin' ? (
-        <Suspense fallback={<div className="min-h-dvh bg-page" />}>
+        <Suspense fallback={<Loading />}>
           <Admin />
         </Suspense>
       ) : (
@@ -67,7 +66,9 @@ export default function App() {
     <DataProvider>
       <LangProvider>
         <CartProvider>
-          <Shell />
+          <AIProvider>
+            <Shell />
+          </AIProvider>
         </CartProvider>
       </LangProvider>
     </DataProvider>

@@ -9,7 +9,8 @@ import { Card } from './fields';
 const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 
 export default function BackupTab() {
-  const { data, replace, published, source, savedAt, saveState } = useData();
+  const { data, replace, published, source, savedAt, saveState, mode } = useData();
+  const cloud = mode === 'cloud';
   const a = useA();
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
@@ -71,42 +72,63 @@ export default function BackupTab() {
   };
 
   const savedText =
-    saveState === 'memory'
+    saveState === 'tooBig'
+      ? a('المنيو أكبر من المسموح للحفظ السحابي. قلّل الأوصاف الطويلة جداً.', 'The menu is too large for cloud saving. Shorten very long descriptions.')
+      : saveState === 'offline'
+        ? a('لا يوجد اتصال بالحفظ السحابي الآن.', 'Cloud saving cannot be reached right now.')
+        : saveState === 'readonly'
+          ? a('للعرض فقط', 'View only')
+          : saveState === 'memory'
       ? a('هذا المتصفح لا يسمح بالحفظ — التعديلات تضيع عند الإغلاق. نزّل نسخة احتياطية.', 'This browser does not allow saving — edits are lost on close. Download a backup.')
       : saveState === 'error'
         ? a('تعذّر الحفظ الأخير. نزّل نسخة احتياطية الآن.', 'The last save failed. Download a backup now.')
         : savedAt
           ? `${a('آخر حفظ', 'Last saved')} ${new Date(savedAt).toLocaleTimeString()}`
-          : a('محفوظ على هذا الجهاز', 'Saved on this device');
+          : cloud
+            ? a('محفوظ في حسابك', 'Saved to your account')
+            : a('محفوظ على هذا الجهاز', 'Saved on this device');
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <Card title={a('أين تُحفظ البيانات؟', 'Where is the menu saved?')}>
         <p className="leading-relaxed text-muted">
-          {a(
-            'كل تعديل يُحفظ تلقائياً داخل متصفح هذا الجهاز (الآيباد). الأجهزة الأخرى لا ترى التعديلات حتى تنشر ملف menu.json على موقعك، أو تستورده فيها.',
-            'Every change is saved automatically in this device’s browser. Other devices only see it once you publish menu.json on your site, or import it on them.',
-          )}
+          {cloud
+            ? a(
+                'كل تعديل يُحفظ تلقائياً في حسابك على Claude، ويظهر فوراً على أي جهاز تفتح منه المنيو وأنت مسجّل الدخول (مثل آيباد المطعم). الزبائن الذين يفتحون الرابط العام أو رموز QR يرون آخر نسخة نشرتها بزر «نشر للزبائن».',
+                'Every change is saved automatically to your Claude account and shows at once on any device where you are signed in (like the café iPad). Guests on the public link or QR codes see the last version you sent with “Publish to guests”.',
+              )
+            : a(
+                'كل تعديل يُحفظ تلقائياً داخل متصفح هذا الجهاز (الآيباد). الأجهزة الأخرى لا ترى التعديلات حتى تنشر ملف menu.json على موقعك، أو تستورده فيها.',
+                'Every change is saved automatically in this device’s browser. Other devices only see it once you publish menu.json on your site, or import it on them.',
+              )}
         </p>
         <dl className="grid grid-cols-2 gap-3 text-[15px]">
-          <div className="rounded-2xl bg-[#f7f6f2] p-3">
+          <div className="rounded-2xl bg-page p-3">
             <dt className="text-[13px] text-muted">{a('الحالة', 'Status')}</dt>
             <dd className={saveState === 'error' || saveState === 'memory' ? 'text-[#b3261e]' : ''}>{savedText}</dd>
           </div>
-          <div className="rounded-2xl bg-[#f7f6f2] p-3">
+          <div className="rounded-2xl bg-page p-3">
             <dt className="text-[13px] text-muted">{a('الحجم', 'Size')}</dt>
             <dd className="tabular-nums">
               {kb(size)}
               {usage && <span className="text-muted"> · {a('المستخدم', 'used')} {usage}</span>}
             </dd>
           </div>
-          <div className="rounded-2xl bg-[#f7f6f2] p-3">
+          <div className="rounded-2xl bg-page p-3">
             <dt className="text-[13px] text-muted">{a('الأصناف', 'Dishes')}</dt>
             <dd className="tabular-nums">{data.items.length}</dd>
           </div>
-          <div className="rounded-2xl bg-[#f7f6f2] p-3">
+          <div className="rounded-2xl bg-page p-3">
             <dt className="text-[13px] text-muted">{a('المصدر', 'Source')}</dt>
-            <dd>{source === 'local' ? a('هذا الجهاز', 'This device') : source === 'published' ? a('الملف المنشور', 'Published file') : a('البيانات التجريبية', 'Sample menu')}</dd>
+            <dd>
+              {source === 'local'
+                ? a('هذا الجهاز', 'This device')
+                : source === 'cloud'
+                  ? a('حسابك على Claude', 'Your Claude account')
+                  : source === 'published' || source === 'baked'
+                    ? a('النسخة المنشورة', 'Published copy')
+                    : a('البيانات التجريبية', 'Sample menu')}
+            </dd>
           </div>
         </dl>
       </Card>
@@ -133,11 +155,11 @@ export default function BackupTab() {
           </p>
         )}
         <ol className="list-decimal space-y-1.5 ps-5 text-[15px] leading-relaxed text-muted">
-          <li>{a('نزّل menu.json بعد أي تعديل كبير واحفظه في مكان آمن.', 'Download menu.json after big changes and keep it safe.')}</li>
-          <li>{a('لنشر التعديلات لكل الأجهزة ورموز QR: ضع الملف بجانب index.html على موقعك.', 'To publish to every device and QR code: put the file next to index.html on your site.')}</li>
-          <li>{a('أي جهاز يفتح الموقع يأخذ النسخة الأحدث تلقائياً.', 'Any device that opens the site picks up the newest copy.')}</li>
+          <li>{a('نزّل نسخة (أو انسخ البيانات) بعد أي تعديل كبير واحفظها في مكان آمن.', 'Download a copy (or copy the data) after big changes and keep it safe.')}</li>
+          {!cloud && <li>{a('لنشر التعديلات لكل الأجهزة ورموز QR: ضع الملف بجانب index.html على موقعك.', 'To publish to every device and QR code: put the file next to index.html on your site.')}</li>}
+          {!cloud && <li>{a('أي جهاز يفتح الموقع يأخذ النسخة الأحدث تلقائياً.', 'Any device that opens the site picks up the newest copy.')}</li>}
         </ol>
-        {published && (
+        {published && !cloud && (
           <div className="rounded-2xl border border-line p-4 text-[15px]">
             <p>
               {a('يوجد ملف منشور على الموقع', 'A published file is on the site')} — {new Date(published.updatedAt || 0).toLocaleString()}
@@ -164,7 +186,7 @@ export default function BackupTab() {
       </Card>
 
       <Card title={a('البدء من جديد', 'Start over')}>
-        <p className="text-muted">{a('يعيد المنيو التجريبي ويحذف كل أصنافك من هذا الجهاز. نزّل نسخة احتياطية أولاً.', 'Brings back the sample menu and removes your dishes from this device. Download a backup first.')}</p>
+        <p className="text-muted">{a('يعيد المنيو التجريبي ويحذف كل أصنافك. نزّل نسخة احتياطية أولاً.', 'Brings back the sample menu and removes your dishes. Download a backup first.')}</p>
         <button
           type="button"
           className="flex h-12 items-center gap-2 rounded-full border border-[#e5b8b3] px-5 text-[#b3261e]"

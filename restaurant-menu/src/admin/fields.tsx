@@ -125,7 +125,7 @@ export function ImageInput({
     <div>
       <span className="mb-1.5 block text-[14px] font-medium">{label}</span>
       <div
-        className={`relative ${aspect} w-full overflow-hidden rounded-2xl border-2 border-dashed border-line bg-[#f7f6f2]`}
+        className={`relative ${aspect} w-full overflow-hidden rounded-2xl border-2 border-dashed border-line bg-page`}
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
@@ -187,7 +187,7 @@ export function Panel({ title, onClose, children, footer }: { title: string; onC
       <div className="anim-rise flex h-full w-full max-w-3xl flex-col overflow-hidden bg-page sm:rounded-[28px] sm:shadow-pop">
         <div className="safe-t flex items-center justify-between gap-3 border-b border-line bg-white px-5 py-3">
           <h2 className="text-[19px] font-semibold">{title}</h2>
-          <CloseButton onClick={onClose} className="bg-[#f1f0eb] shadow-none" />
+          <CloseButton onClick={onClose} className="bg-sand shadow-none" />
         </div>
         <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-6">{children}</div>
         <div className="safe-b flex flex-wrap items-center gap-3 border-t border-line bg-white px-5 pt-4">{footer}</div>

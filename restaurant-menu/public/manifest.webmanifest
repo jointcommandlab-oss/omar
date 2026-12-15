@@ -1,12 +1,12 @@
 {
-  "name": "المنيو الرقمي",
-  "short_name": "المنيو",
+  "name": "أوف كافيه · OFF CAFE",
+  "short_name": "OFF CAFE",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f3f2ee",
-  "theme_color": "#14595b",
+  "background_color": "#f4ede3",
+  "theme_color": "#6e1a2c",
   "lang": "ar",
   "dir": "rtl",
   "icons": [

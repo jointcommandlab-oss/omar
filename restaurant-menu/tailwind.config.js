@@ -4,22 +4,25 @@ export default {
   theme: {
     extend: {
       colors: {
-        brand: 'var(--brand)',
-        'brand-ink': 'var(--brand-ink)',
-        'brand-soft': 'var(--brand-soft)',
-        'brand-line': 'var(--brand-line)',
-        page: 'var(--page)',
-        ink: '#1d1d1b',
-        muted: '#6f6d66',
-        line: '#e4e2dc',
+        // Channels, so opacity modifiers (bg-brand/40) work with colours chosen at run time.
+        brand: 'rgb(var(--brand-rgb) / <alpha-value>)',
+        'brand-ink': 'rgb(var(--brand-ink-rgb) / <alpha-value>)',
+        'brand-soft': 'rgb(var(--brand-soft-rgb) / <alpha-value>)',
+        'brand-line': 'rgb(var(--brand-line-rgb) / <alpha-value>)',
+        'brand-deep': 'rgb(var(--brand-deep-rgb) / <alpha-value>)',
+        page: 'rgb(var(--page-rgb) / <alpha-value>)',
+        sand: 'rgb(var(--sand-rgb) / <alpha-value>)',
+        ink: '#2a1a1d',
+        muted: '#7d6b63',
+        line: '#e7dccd',
       },
       fontFamily: {
         sans: ['"IBM Plex Sans Arabic"', 'system-ui', 'sans-serif'],
-        display: ['Fraunces', '"Noto Naskh Arabic"', 'Georgia', 'serif'],
+        display: ['"Playfair Display"', '"El Messiri"', 'Georgia', 'serif'],
       },
       boxShadow: {
-        card: '0 1px 2px rgba(0,0,0,.04), 0 4px 18px rgba(0,0,0,.05)',
-        pop: '0 20px 60px rgba(0,0,0,.25)',
+        card: '0 1px 2px rgba(60,20,25,.05), 0 6px 22px rgba(60,20,25,.06)',
+        pop: '0 24px 70px rgba(40,10,15,.28)',
       },
     },
   },

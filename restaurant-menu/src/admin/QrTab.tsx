@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+// QR codes are drawn here as SVG: nothing is sent to an outside service.
 import { Printer } from 'lucide-react';
 import qrcode from 'qrcode-generator';
 import { useData } from '../lib/store';
@@ -33,10 +34,14 @@ function defaultBase() {
 }
 
 export default function QrTab() {
-  const { data } = useData();
+  const { data, update, mode } = useData();
   const a = useA();
   const { tl } = useLang();
-  const [base, setBase] = useState(defaultBase);
+  const base = data.settings.publicUrl || (mode === 'local' ? defaultBase() : '');
+  const setBase = (v: string) =>
+    update((d) => {
+      d.settings.publicUrl = v.trim();
+    }, 'settings.publicUrl');
   const [from, setFrom] = useState<number | undefined>(1);
   const [to, setTo] = useState<number | undefined>(12);
   const [general, setGeneral] = useState(true);
@@ -45,7 +50,8 @@ export default function QrTab() {
     const b = base.trim();
     if (!b) return '';
     const u = /^https?:\/\//.test(b) ? b : `https://${b}`;
-    return table ? `${u}${u.includes('?') ? '&' : '?'}table=${table}` : u;
+    // #table-7 survives every host, Claude's public links included.
+    return table ? `${u.replace(/#.*$/, '')}#table-${table}` : u.replace(/#.*$/, '');
   };
   const tables: (number | undefined)[] = [];
   if (general) tables.push(undefined);
@@ -57,14 +63,19 @@ export default function QrTab() {
     <div className="space-y-5">
       <div className="no-print">
       <Card title={a('رموز QR للطاولات', 'QR codes for tables')}>
-        <p className="text-[15px] text-muted">
-          {a(
-            'بعد نشر المنيو على موقعك، اكتب رابطه هنا. كل طاولة تحصل على رمز يفتح المنيو ورقم الطاولة مكتوب في الطلب تلقائياً.',
-            'Once the menu is online, enter its address here. Each table gets a code that opens the menu with its table number already set.',
-          )}
+        <p className="text-[15px] leading-relaxed text-muted">
+          {mode === 'cloud'
+            ? a(
+                'في Claude: افتح زر «مشاركة» (Share) أعلى الصفحة، اجعل الرابط عاماً، انسخه والصقه هنا. كل طاولة تحصل على رمز يفتح المنيو ورقم الطاولة مكتوب في الطلب تلقائياً.',
+                'In Claude: open Share at the top of the page, make the link public, copy it and paste it here. Each table gets a code that opens the menu with its table number already set.',
+              )
+            : a(
+                'بعد نشر المنيو على موقعك، اكتب رابطه هنا. كل طاولة تحصل على رمز يفتح المنيو ورقم الطاولة مكتوب في الطلب تلقائياً.',
+                'Once the menu is online, enter its address here. Each table gets a code that opens the menu with its table number already set.',
+              )}
         </p>
         <Field label={a('رابط المنيو', 'Menu address')}>
-          <input className={inputCls} dir="ltr" value={base} onChange={(e) => setBase(e.target.value)} placeholder="https://menu.yourplace.ae" />
+          <input className={inputCls} dir="ltr" value={base} onChange={(e) => setBase(e.target.value)} placeholder={mode === 'cloud' ? 'https://claude.ai/public/artifacts/…' : 'https://menu.yourplace.ae'} />
         </Field>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Field label={a('من طاولة', 'From table')}>
@@ -93,6 +104,11 @@ export default function QrTab() {
           <Printer size={18} />
           {a('طباعة الرموز', 'Print the codes')}
         </button>
+        {mode === 'cloud' && (
+          <p className="text-[13px] text-muted">
+            {a('إذا لم تفتح الطباعة هنا: التقط صورة للشاشة لكل رمز، أو افتح الرابط العام في Safari واطبع من هناك.', 'If printing does not open here, take a screenshot of each code, or open the public link in Safari and print from there.')}
+          </p>
+        )}
       </Card>
       </div>
 

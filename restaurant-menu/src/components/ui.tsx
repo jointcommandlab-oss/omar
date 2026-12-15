@@ -1,17 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Minus, Plus, Trash2, X } from 'lucide-react';
-import { foodIcon } from '../lib/icons';
 import { useLang } from '../lib/i18n';
+import { ArtTile } from './art';
 
-/** Dish or category photo, or a calm placeholder with a food icon. */
+/** Dish or category photo, or a drawn placeholder (arch and icon) until a photo is added. */
 export function Photo({ src, icon, alt, className = '', iconSize = 56 }: { src?: string; icon?: string; alt: string; className?: string; iconSize?: number }) {
   if (src) return <img src={src} alt={alt} loading="lazy" decoding="async" className={`h-full w-full object-cover ${className}`} draggable={false} />;
-  const Icon = foodIcon(icon);
-  return (
-    <div className={`grid h-full w-full place-items-center bg-brand-soft ${className}`} role="img" aria-label={alt}>
-      <Icon size={iconSize} strokeWidth={1.1} className="text-brand opacity-60" aria-hidden />
-    </div>
-  );
+  return <ArtTile icon={icon} label={alt} iconSize={iconSize} className={className} />;
 }
 
 /** Closes on Escape and locks the page scroll while open. */
@@ -36,7 +31,7 @@ export function Sheet({ onClose, children, label, wide = false }: { onClose: () 
   useOverlay(onClose);
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={label}>
-      <button type="button" aria-label="close" tabIndex={-1} className="anim-fade absolute inset-0 bg-black/45" onClick={onClose} />
+      <button type="button" aria-label="close" tabIndex={-1} className="anim-fade absolute inset-0 bg-[#2a1a1d]/50 backdrop-blur-[2px]" onClick={onClose} />
       <div
         className={`anim-rise relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-white shadow-pop sm:max-h-[90dvh] sm:rounded-[28px] ${
           wide ? 'sm:max-w-3xl' : 'sm:max-w-2xl'
@@ -67,7 +62,7 @@ export function Stepper({ qty, onChange, min = 1, trash = false, size = 'md' }: 
   const h = size === 'sm' ? 'h-10' : 'h-12';
   const showTrash = trash && qty <= 1;
   return (
-    <div className={`inline-flex ${h} items-center rounded-full border border-ink/80 bg-white`}>
+    <div className={`inline-flex ${h} items-center rounded-full border border-brand-line bg-white text-brand`}>
       <button
         type="button"
         className={`grid ${h} ${size === 'sm' ? 'w-10' : 'w-11'} place-items-center rounded-full disabled:opacity-30`}
@@ -113,7 +108,7 @@ export function Confirm({ text, onYes, onNo, yes, danger = true }: { text: strin
 export function Toast({ text }: { text: string }) {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-24 z-[80] flex justify-center px-4" role="status" aria-live="polite">
-      <div className="anim-rise rounded-full bg-ink px-5 py-3 text-[15px] text-white shadow-pop">{text}</div>
+      <div className="anim-rise rounded-full bg-brand-deep px-5 py-3 text-[15px] text-brand-ink shadow-pop">{text}</div>
     </div>
   );
 }
