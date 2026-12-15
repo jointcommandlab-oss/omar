@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, Cloud, CloudOff, Globe, Loader2, Lock, Send, ShieldCheck, Undo2 } from 'lucide-react';
 import { useData } from '../lib/store';
 import { useA, useLang } from '../lib/i18n';
@@ -267,6 +267,7 @@ function Panel({ onLock }: { onLock: () => void }) {
               {unpublished && <span className="absolute -end-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-[#e0a526]" aria-label={a('تعديلات لم تُنشر', 'Unpublished changes')} />}
             </button>
           )}
+          {cloud && <claude-share style={{ '--claude-height': '44px', '--claude-radius': '999px' } as CSSProperties} />}
           <button type="button" onClick={toggle} aria-label="language" className="grid h-11 w-11 place-items-center rounded-full border border-line">
             <Globe size={18} />
           </button>

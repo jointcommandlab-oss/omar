@@ -1,3 +1,4 @@
+import type { DetailedHTMLProps, HTMLAttributes } from 'react';
 // Thin, typed access to the Claude artifact runtime.
 // Inside a Claude artifact `window.claude.use(name)` resolves a capability, or null.
 // Anywhere else (a normal web host, tests) there is no `window.claude`: the app runs locally.
@@ -20,6 +21,9 @@ export interface Assets {
 }
 export interface UserCap {
   isOwner(): Promise<boolean>;
+}
+export interface Downloads {
+  save(req: { filename: string; data: string | Blob }): Promise<{ status: 'saved' | 'delivered' }>;
 }
 export interface ArtifactCap {
   publish(html: string): Promise<{ version: string }>;
@@ -57,7 +61,7 @@ const rt = (): Runtime | null => {
 export const inClaude = () => rt() !== null;
 
 /** Resolve a capability; null when absent or on any failure. Never throws. */
-export async function use<T>(name: 'db' | 'assets' | 'user' | 'artifact' | 'sample'): Promise<T | null> {
+export async function use<T>(name: 'db' | 'assets' | 'user' | 'artifact' | 'sample' | 'downloads'): Promise<T | null> {
   const r = rt();
   if (!r) return null;
   try {
@@ -69,3 +73,13 @@ export async function use<T>(name: 'db' | 'assets' | 'user' | 'artifact' | 'samp
 
 /** Error code from a rejected capability call ({code, message}). */
 export const errCode = (e: unknown): string => (e && typeof e === 'object' && 'code' in e ? String((e as { code: unknown }).code) : 'error');
+
+// The platform's own Share button, drawn where the page puts it (hidden when not offered).
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace JSX {
+    interface IntrinsicElements {
+      'claude-share': DetailedHTMLProps<HTMLAttributes<HTMLElement>, HTMLElement>;
+    }
+  }
+}
