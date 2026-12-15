@@ -1,0 +1,234 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Item } from '../types';
+import { useData } from '../lib/store';
+import { useLang } from '../lib/i18n';
+import { useCart } from '../lib/cart';
+import { session } from '../lib/db';
+import { money, totals } from '../lib/format';
+import Header from './Header';
+import ItemSheet from './ItemSheet';
+import OrderDrawer from './OrderDrawer';
+import WaiterView from './WaiterView';
+import Search from './Search';
+import { Welcome } from './Welcome';
+import { CategoryPills, FullMenu, MenuHome, scrollToCat } from './MenuViews';
+import { Toast, useOverlay } from './ui';
+
+function IdlePrompt({ onStay, onReset }: { onStay: () => void; onReset: () => void }) {
+  const { t } = useLang();
+  const [left, setLeft] = useState(20);
+  useOverlay(onStay);
+  useEffect(() => {
+    const id = window.setInterval(() => setLeft((n) => n - 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (left <= 0) onReset();
+  }, [left, onReset]);
+  return (
+    <div className="fixed inset-0 z-[90] grid place-items-center bg-black/50 p-6" role="alertdialog" aria-modal="true" aria-label={t('stillHere')}>
+      <div className="anim-rise w-full max-w-sm rounded-3xl bg-white p-7 text-center shadow-pop">
+        <p className="font-display text-[28px]">{t('stillHere')}</p>
+        <p className="mt-2 text-muted">
+          {t('stillHereHint')} <span className="font-semibold text-ink tabular-nums">{left}</span> {t('seconds')}
+        </p>
+        <button type="button" onClick={onStay} className="mt-6 h-14 w-full rounded-full bg-brand text-[17px] font-medium text-brand-ink">
+          {t('keepGoing')}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function Guest({ fullMenu }: { fullMenu: boolean }) {
+  const { data } = useData();
+  const { t, lang, setLang } = useLang();
+  const cart = useCart();
+  const s = data.settings;
+  const menus = data.menus.filter((m) => !m.hidden);
+
+  const [started, setStarted] = useState(() => !s.showWelcome || session.get('started', false));
+  const [menuId, setMenuId] = useState(() => session.get('menu', menus[0]?.id ?? ''));
+  const menu = menus.find((m) => m.id === menuId) ?? menus[0];
+  const [target, setTarget] = useState<string | null>(null);
+  const [activeCat, setActiveCat] = useState('');
+  const [openItem, setOpenItem] = useState<Item | null>(null);
+  const [orderOpen, setOrderOpen] = useState(false);
+  const [waiter, setWaiter] = useState(false);
+  const [search, setSearch] = useState(false);
+  const [toast, setToast] = useState('');
+  const [idle, setIdle] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+
+  useEffect(() => session.set('started', started), [started]);
+  useEffect(() => session.set('menu', menu?.id ?? ''), [menu?.id]);
+
+  const flash = useCallback((text: string) => {
+    setToast(text);
+    window.setTimeout(() => setToast(''), 1600);
+  }, []);
+
+  const goHome = () => {
+    if (location.hash) location.hash = '';
+    window.scrollTo({ top: 0 });
+  };
+  const goFull = (catId: string | null) => {
+    setTarget(catId);
+    if (location.hash !== '#menu') location.hash = 'menu';
+    else if (catId) scrollToCat(catId, headerRef.current);
+  };
+  const pickMenu = (id: string) => {
+    setMenuId(id);
+    setTarget(null);
+    if (!fullMenu) window.scrollTo({ top: 0 });
+  };
+
+  useEffect(() => {
+    if (!fullMenu) window.scrollTo({ top: 0 });
+  }, [fullMenu]);
+
+  const quickAdd = (item: Item) => {
+    const needsChoice = item.modifierGroupIds.some((id) => data.modifierGroups.find((g) => g.id === id && g.options.length));
+    if (needsChoice) return setOpenItem(item);
+    cart.add({ itemId: item.id, qty: 1, choices: {}, note: '' });
+    flash(t('added'));
+  };
+
+  const reset = useCallback(() => {
+    cart.clear();
+    setIdle(false);
+    setOpenItem(null);
+    setOrderOpen(false);
+    setWaiter(false);
+    setSearch(false);
+    setLang(s.defaultLang);
+    if (s.showWelcome) setStarted(false);
+    if (location.hash) location.hash = '';
+    window.scrollTo({ top: 0 });
+  }, [cart, setLang, s.defaultLang, s.showWelcome]);
+
+  // Kiosk mode: an iPad left alone clears itself for the next table.
+  const busy = useRef(false);
+  busy.current = started || cart.count > 0;
+  useEffect(() => {
+    const minutes = s.idleMinutes;
+    if (!minutes || minutes <= 0) return;
+    let timer = 0;
+    const arm = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => busy.current && setIdle(true), minutes * 60_000);
+    };
+    const events = ['pointerdown', 'keydown', 'scroll', 'touchstart'] as const;
+    events.forEach((e) => window.addEventListener(e, arm, { passive: true }));
+    arm();
+    return () => {
+      window.clearTimeout(timer);
+      events.forEach((e) => window.removeEventListener(e, arm));
+    };
+  }, [s.idleMinutes]);
+
+  const sum = totals(cart.lines, data);
+  const overlay = !!(openItem || orderOpen || waiter || search);
+
+  if (!started) {
+    return (
+      <>
+        <Welcome onStart={() => setStarted(true)} />
+        {idle && <IdlePrompt onStay={() => setIdle(false)} onReset={reset} />}
+      </>
+    );
+  }
+
+  // While a sheet is open, the page behind it can't be tapped or read by screen readers.
+  const inert = overlay || idle ? ({ inert: '' } as Record<string, string>) : {};
+
+  return (
+    <div className="min-h-dvh">
+      <div {...inert}>
+      <Header
+        ref={headerRef}
+        activeMenuId={menu?.id ?? ''}
+        onMenu={pickMenu}
+        onOrder={() => setOrderOpen(true)}
+        onSearch={() => setSearch(true)}
+        onHome={goHome}
+        below={fullMenu ? <CategoryPills menu={menu} active={activeCat} onPick={(id) => { setActiveCat(id); scrollToCat(id, headerRef.current); }} /> : undefined}
+      />
+      {fullMenu ? (
+        <FullMenu
+          menu={menu}
+          target={target}
+          headerRef={headerRef}
+          onOpen={setOpenItem}
+          onQuickAdd={quickAdd}
+          onMenu={pickMenu}
+          setActiveCat={setActiveCat}
+        />
+      ) : (
+        <MenuHome
+          menu={menu}
+          onCategory={(id) => goFull(id)}
+          onFull={() => goFull(null)}
+          onOpen={setOpenItem}
+          onQuickAdd={quickAdd}
+          onOrder={() => setOrderOpen(true)}
+        />
+      )}
+
+      </div>
+
+      {s.orderMode === 'order' && cart.count > 0 && !overlay && (
+        <div className="safe-b pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4">
+          <button
+            type="button"
+            onClick={() => setOrderOpen(true)}
+            className="anim-rise pointer-events-auto flex h-14 items-center gap-4 rounded-full bg-brand pe-2 ps-6 text-[16px] font-medium text-brand-ink shadow-pop"
+          >
+            {t('viewOrder')}
+            <span className="tabular-nums opacity-90">{money(sum.total, s, lang)}</span>
+            <span className="grid h-10 min-w-10 place-items-center rounded-full bg-white px-2 text-ink tabular-nums">{cart.count}</span>
+          </button>
+        </div>
+      )}
+
+      {search && (
+        <Search
+          onClose={() => setSearch(false)}
+          onOpen={(i) => {
+            setSearch(false);
+            setOpenItem(i);
+          }}
+        />
+      )}
+      {openItem && (
+        <ItemSheet
+          key={openItem.id}
+          item={data.items.find((i) => i.id === openItem.id) ?? openItem}
+          onClose={() => setOpenItem(null)}
+          onAdded={() => {
+            setOpenItem(null);
+            flash(t('added'));
+          }}
+        />
+      )}
+      {orderOpen && (
+        <OrderDrawer
+          onClose={() => setOrderOpen(false)}
+          onShowWaiter={() => {
+            setWaiter(true);
+          }}
+        />
+      )}
+      {waiter && (
+        <WaiterView
+          onBack={() => setWaiter(false)}
+          onDone={() => {
+            reset();
+          }}
+        />
+      )}
+      {toast && <Toast text={toast} />}
+      {idle && <IdlePrompt onStay={() => setIdle(false)} onReset={reset} />}
+    </div>
+  );
+}
