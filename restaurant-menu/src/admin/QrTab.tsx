@@ -51,7 +51,7 @@ const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').re
 export default function QrTab() {
   const { data, update, mode } = useData();
   const a = useA();
-  const cloud = mode === 'cloud';
+  const cloud = __CLOUD__ && mode === 'cloud';
   const share = useShareState(cloud);
   const base = data.settings.publicUrl || (cloud ? CLAUDE_LINK : hostedBase());
   const setBase = (v: string) =>
@@ -110,7 +110,7 @@ export default function QrTab() {
   return (
     <div className="space-y-5">
       <div className="no-print space-y-5">
-        {cloud && (
+        {__CLOUD__ && cloud && (
           <Card title={a('١ · افتح المنيو للجميع', '1 · Open the menu to everyone')}>
             <div
               data-testid="share-state"
@@ -144,7 +144,7 @@ export default function QrTab() {
 
         <Card title={cloud ? a('٢ · رموز QR', '2 · QR codes') : a('رموز QR للطاولات', 'QR codes for tables')}>
           <p className="text-[15px] leading-relaxed text-muted">
-            {cloud
+            {__CLOUD__ && cloud
               ? a(
                   'هذا رابط المنيو على Claude. كل طاولة لها رمز يفتح المنيو ورقم الطاولة مكتوب في الطلب تلقائياً، ومعها رمز عام بدون طاولة.',
                   'This is the menu’s link on Claude. Each table gets a code that opens the menu with its table number already set, plus a general code without a table.',
@@ -158,7 +158,7 @@ export default function QrTab() {
             label={a('رابط المنيو', 'Menu address')}
             hint={cloud ? a('إذا أعطاك زر «مشاركة» رابطاً مختلفاً عند النسخ، الصقه هنا.', 'If Share gives you a different link when you copy it, paste it here.') : undefined}
           >
-            <input className={inputCls} dir="ltr" value={base} onChange={(e) => setBase(e.target.value)} placeholder={cloud ? 'https://claude.ai/artifact/…' : 'https://menu.yourplace.ae'} />
+            <input className={inputCls} dir="ltr" value={base} onChange={(e) => setBase(e.target.value)} placeholder={__CLOUD__ && cloud ? 'https://claude.ai/artifact/…' : 'https://menu.yourplace.ae'} />
           </Field>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Field label={a('من طاولة', 'From table')}>

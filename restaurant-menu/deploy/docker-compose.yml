@@ -1,0 +1,27 @@
+# One command:   DOMAIN=menu.example.com docker compose up -d --build
+# Caddy gets the HTTPS certificate for DOMAIN by itself. Point the domain's A record at this server first,
+# and keep ports 80 and 443 open.
+services:
+  menu:
+    build: .
+    restart: unless-stopped
+    volumes:
+      - menu_data:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN:?set DOMAIN to the address of the menu, for example menu.example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - menu
+volumes:
+  menu_data:
+  caddy_data:
+  caddy_config:

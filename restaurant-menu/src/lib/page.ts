@@ -49,6 +49,7 @@ export const FONTS_HREF =
  * (#app-js, #app-css); the rest is written here, never taken from the live DOM.
  */
 export function buildPageHtml(data: MenuData, doc: Document = document): string {
+  if (!__CLOUD__) throw new Error('source-missing');
   const js = doc.getElementById('app-js')?.textContent;
   const css = doc.getElementById('app-css')?.textContent;
   if (!js || !css) throw new Error('source-missing');

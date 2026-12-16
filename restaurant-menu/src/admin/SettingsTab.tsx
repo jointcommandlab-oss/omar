@@ -4,12 +4,14 @@ import { useData } from '../lib/store';
 import { useA, useLang } from '../lib/i18n';
 import { resizeImage } from '../lib/image';
 import { setPin as storePin } from '../lib/pin';
+import { ownerKey } from '../lib/server';
 import { THEMES } from '../lib/themes';
 import { tx } from '../lib/format';
 import { Card, Field, ImageInput, inputCls, NumberInput, TextPair, Toggle } from './fields';
 
 export default function SettingsTab() {
-  const { data, update, savePhoto } = useData();
+  const { data, update, savePhoto, server } = useData();
+  const [keySaved, setKeySaved] = useState(() => !!ownerKey.get());
   const a = useA();
   const { lang } = useLang();
   const s = data.settings;
@@ -195,10 +197,8 @@ export default function SettingsTab() {
 
       <Card title={a('رمز قفل الإدارة على هذا الجهاز', 'Admin PIN on this device')}>
         <p className="text-[14px] text-muted">
-          {a(
-            'يمنع الزبائن من فتح لوحة الإدارة على آيباد المطعم. يُحفظ على هذا الجهاز فقط ولا يُنشر. داخل Claude، التعديل أصلاً مسموح لمالك الحساب وحده.',
-            'Keeps guests out of the admin panel on the café iPad. Kept on this device only, never published. Inside Claude, only the account owner can edit anyway.',
-          )}
+          {a('يمنع الزبائن من فتح لوحة الإدارة على آيباد المطعم. يُحفظ على هذا الجهاز فقط ولا يُنشر.', 'Keeps guests out of the admin panel on the café iPad. Kept on this device only, never published.')}
+          {__CLOUD__ && ` ${a('داخل Claude، التعديل أصلاً مسموح لمالك الحساب وحده.', 'Inside Claude, only the account owner can edit anyway.')}`}
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <Field label={a('رمز جديد (4 أرقام أو أكثر)', 'New PIN (4+ digits)')} className="flex-1">
@@ -218,6 +218,34 @@ export default function SettingsTab() {
         </div>
         {pinMsg && <p className="text-[14px] text-brand">{pinMsg}</p>}
       </Card>
+
+      {server && (
+        <Card title={a('مفتاح المالك على هذا الجهاز', 'Owner key on this device')}>
+          <p className="text-[14px] text-muted">
+            {a(
+              'النشر للزبائن يحتاج مفتاح المالك الذي أنشأه السيرفر. يُكتب مرة واحدة ويُحفظ على هذا الجهاز فقط. احذفه من هنا إذا كان الجهاز مشتركاً.',
+              'Publishing to guests needs the owner key the server made. It is typed once and kept on this device only. Remove it here if the device is shared.',
+            )}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <span data-testid="owner-key-state" className="text-[15px] font-medium">
+              {keySaved ? a('المفتاح محفوظ على هذا الجهاز ✓', 'The key is kept on this device ✓') : a('غير محفوظ: سيُطلب عند النشر', 'Not kept: it is asked for when you publish')}
+            </span>
+            {keySaved && (
+              <button
+                type="button"
+                onClick={() => {
+                  ownerKey.clear();
+                  setKeySaved(false);
+                }}
+                className="h-10 rounded-full border border-line px-4 text-[14px]"
+              >
+                {a('احذف المفتاح من هذا الجهاز', 'Remove the key from this device')}
+              </button>
+            )}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

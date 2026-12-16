@@ -39,7 +39,7 @@ export default function Barista({
   const { data } = useData();
   const { lang, t } = useLang();
   const { sample, disable } = useAI();
-  const claude = sample && data.settings.claudeAssistant ? sample : null;
+  const claude = __CLOUD__ && sample && data.settings.aiAnswers ? sample : null;
   const memory = useRef(freshMemory());
   const [turns, setTurns] = useState<Turn[]>([]);
   const [live, setLive] = useState<string | null>(null);

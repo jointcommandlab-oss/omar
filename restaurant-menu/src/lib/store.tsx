@@ -5,6 +5,7 @@ import { idbGet, idbSet, session } from './db';
 import { errCode, inClaude, use, type ArtifactCap, type Assets, type Db, type DocSnap, type UserCap } from './claude';
 import { buildPageHtml, hasInlinePhotos, publicCopy, readBaked } from './page';
 import { dataUrlToBlob } from './image';
+import { ownerKey, putMenu, serverInfo, uploadPhoto } from './server';
 
 export type SaveState = 'saved' | 'saving' | 'error' | 'memory' | 'connecting' | 'offline' | 'readonly' | 'tooBig';
 export type Source = 'local' | 'published' | 'sample' | 'cloud' | 'baked';
@@ -18,6 +19,10 @@ interface Store {
   ready: boolean;
   mode: Mode;
   role: Role;
+  /** Local: the site runs on the menu server, so the owner can publish to guests from here. */
+  server: boolean;
+  /** Ask whether it does. The admin panel calls this; a guest's visit never does. */
+  seekServer: () => void;
   /** Cloud: the database answered, edits are safe to make. Local: always true. */
   synced: boolean;
   source: Source;
@@ -129,6 +134,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const caps = useRef<{ db: Db | null; assets: Assets | null; artifact: ArtifactCap | null }>({ db: null, assets: null, artifact: null });
   const [canPublish, setCanPublish] = useState(false);
+  const [server, setServer] = useState(false);
   const written = useRef<{ core: string; items: string }>({ core: '', items: '' });
   const queue = useRef<Promise<void>>(Promise.resolve());
   const uploaded = useRef(new Map<string, string>());
@@ -166,6 +172,34 @@ export function DataProvider({ children }: { children: ReactNode }) {
       alive = false;
     };
   }, [cloud, baked]);
+
+  // A screen left open (the café's iPad, a guest's phone) picks up a newly published menu by itself.
+  useEffect(() => {
+    if (cloud) return;
+    let alive = true;
+    const look = async () => {
+      if (document.visibilityState !== 'visible' || dirty.current) return;
+      try {
+        const res = await fetch('./menu.json', { cache: 'no-store' });
+        if (!res.ok) return;
+        const pub = normalize(JSON.parse(await res.text()));
+        if (!alive || !pub || pub.updatedAt < MENU_STAMP || pub.updatedAt <= latest.current.updatedAt) return;
+        latest.current = pub;
+        setData(pub);
+        setPublished(pub);
+        setSource('published');
+      } catch {
+        /* offline: keep what is shown */
+      }
+    };
+    const every = window.setInterval(look, 120_000);
+    document.addEventListener('visibilitychange', look);
+    return () => {
+      alive = false;
+      window.clearInterval(every);
+      document.removeEventListener('visibilitychange', look);
+    };
+  }, [cloud]);
 
   // ---------- Cloud mode: the artifact's database, live ----------
   useEffect(() => {
@@ -408,6 +442,51 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [cloud],
   );
 
+  const sought = useRef(false);
+  const seekServer = useCallback(() => {
+    if (cloud || sought.current) return;
+    sought.current = true;
+    serverInfo().then((yes) => yes && setServer(true));
+  }, [cloud]);
+
+  // On the owner's own server: pictures go up first, then the menu guests download.
+  const publishServer = useCallback(async () => {
+    const key = ownerKey.get();
+    if (!key) throw { code: 'key_needed' };
+    window.clearTimeout(timer.current);
+    let d = latest.current;
+    if (hasInlinePhotos(d)) {
+      const out = copy(d);
+      const up = async (v?: string) => {
+        if (!v || !v.startsWith('data:')) return v;
+        const hit = uploaded.current.get(v);
+        if (hit) return hit;
+        const url = await uploadPhoto(key, dataUrlToBlob(v));
+        uploaded.current.set(v, url);
+        return url;
+      };
+      out.settings.logo = await up(out.settings.logo);
+      out.settings.cover = await up(out.settings.cover);
+      for (const c of out.categories) c.image = await up(c.image);
+      for (const i of out.items) {
+        i.image = await up(i.image);
+        i.thumb = await up(i.thumb);
+      }
+      d = out;
+      // Keep the uploaded addresses on this device too, unless the owner has edited meanwhile.
+      if (latest.current.updatedAt === d.updatedAt) {
+        latest.current = d;
+        setData(d);
+      }
+    }
+    await putMenu(key, publicCopy(d));
+    setPublished(d);
+    if (latest.current.updatedAt === d.updatedAt) {
+      await idbSet(KEY, d).catch(() => {});
+      dirty.current = false;
+    }
+  }, []);
+
   const publish = useCallback(async () => {
     const artifact = caps.current.artifact;
     if (!artifact) throw { code: 'not_granted' };
@@ -441,14 +520,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
       savedAt,
       published,
       unpublished,
-      publish: canPublish ? publish : null,
+      server,
+      seekServer,
+      publish: cloud ? (canPublish ? publish : null) : server ? publishServer : null,
       savePhoto,
       update,
       replace,
       undo,
       canUndo,
     }),
-    [data, ready, cloud, role, synced, source, saveState, savedAt, published, unpublished, canPublish, publish, savePhoto, update, replace, undo, canUndo],
+    [data, ready, cloud, role, synced, source, saveState, savedAt, published, unpublished, canPublish, publish, publishServer, server, seekServer, savePhoto, update, replace, undo, canUndo],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

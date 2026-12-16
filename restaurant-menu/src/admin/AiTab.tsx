@@ -259,11 +259,11 @@ export default function AiTab() {
               'مغلق: الجميع يستخدم المساعد المدمج. مفتوح: من فتح المنيو وهو مسجّل الدخول في Claude (مثل آيباد المطعم) يجيبه Claude بدل المساعد المدمج.',
               'Off: everyone gets the built-in assistant. On: a guest who is signed in to Claude (the café’s iPad, say) is answered by Claude instead.',
             )}
-            checked={!!data.settings.claudeAssistant}
+            checked={!!data.settings.aiAnswers}
             onChange={(v) =>
               update((d) => {
-                d.settings.claudeAssistant = v;
-              }, 'settings.claudeAssistant')
+                d.settings.aiAnswers = v;
+              }, 'settings.aiAnswers')
             }
           />
         </Card>
@@ -366,14 +366,6 @@ export default function AiTab() {
         <p className="text-[13px] text-muted">{a('لتحسين صنف واحد: افتحه من «الأصناف» واضغط «حسّن بالذكاء الاصطناعي».', 'To polish one item: open it under Dishes and tap “Improve with AI”.')}</p>
       </Card>
 
-      <Card title={a('المساعد الذكي للزبائن', 'AI barista for guests')}>
-        <p className="text-[15px] leading-relaxed text-muted">
-          {a(
-            'زر «اسأل المساعد» يظهر للزبائن في أعلى المنيو. يقترح أصنافاً من منيوك فقط، ويضيفها للطلب بلمسة. يعمل على الأجهزة المسجّلة الدخول في Claude (مثل آيباد المطعم)، ويستخدم رصيد حسابك. أول مرة يطلب Claude موافقتك.',
-            'An “Ask AI” button shows at the top of the menu. It suggests items from your menu only and adds them to the order in one tap. It works on devices signed in to Claude (like the café iPad) and uses your account’s allowance. The first time, Claude asks for your permission.',
-          )}
-        </p>
-      </Card>
     </div>
   );
 }

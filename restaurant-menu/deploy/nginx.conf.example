@@ -1,0 +1,15 @@
+# For a server that already runs nginx: put this in /etc/nginx/sites-available/menu,
+# change menu.example.com, enable it, then get the certificate with:
+#   certbot --nginx -d menu.example.com
+server {
+    listen 80;
+    server_name menu.example.com;
+    client_max_body_size 10m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}

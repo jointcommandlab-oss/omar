@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, Cloud, CloudOff, Globe, Loader2, Lock, Send, ShieldCheck, Undo2 } from 'lucide-react';
 import { useData } from '../lib/store';
 import { useA, useLang } from '../lib/i18n';
@@ -6,6 +6,7 @@ import { session } from '../lib/db';
 import { useAI } from '../lib/ai';
 import { errCode, publicSite } from '../lib/claude';
 import { getPin, pinIsDefault } from '../lib/pin';
+import { checkKey, ownerKey } from '../lib/server';
 import { Confirm, Toast } from '../components/ui';
 import { Monogram } from '../components/art';
 import ItemsTab from './ItemsTab';
@@ -97,7 +98,7 @@ function OwnerOnly() {
       <Monogram s={data.settings} size={72} className="mx-auto" />
       <h1 className="mt-5 text-[22px] font-semibold">{a('الإدارة لمالك الحساب فقط', 'Admin is for the account owner only')}</h1>
       <p className="mt-2 leading-relaxed text-muted">
-        {a('تعديل المنيو والأسعار متاح لصاحب المطعم من حسابه على Claude فقط.', 'Only the café owner, signed in to their Claude account, can change the menu and prices.')}
+        {__CLOUD__ && a('تعديل المنيو والأسعار متاح لصاحب المطعم من حسابه على Claude فقط.', 'Only the café owner, signed in to their Claude account, can change the menu and prices.')}
       </p>
       <BackLink />
     </Screen>
@@ -147,8 +148,85 @@ export default function Admin() {
   );
 }
 
+/** On the owner's own server: the key that proves who is publishing. Typed once on a device, checked by the server. */
+function OwnerKey({ wrong, onOk, onNo }: { wrong: boolean; onOk: () => void; onNo: () => void }) {
+  const a = useA();
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(wrong ? a('المفتاح المحفوظ على هذا الجهاز لم يعد صحيحاً. اكتبه من جديد.', 'The key kept on this device is no longer right. Enter it again.') : '');
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => input.current?.focus(), []);
+  const go = async () => {
+    const key = value.trim();
+    if (!key || busy) return;
+    setBusy(true);
+    const r = await checkKey(key);
+    setBusy(false);
+    if (r === 'ok') {
+      ownerKey.set(key);
+      onOk();
+    } else {
+      setMsg(
+        r === 'key_wrong'
+          ? a('المفتاح غير صحيح.', 'That key is not right.')
+          : r === 'rate_limited'
+            ? a('محاولات كثيرة. انتظر ربع ساعة ثم جرّب.', 'Too many tries. Wait a quarter of an hour and try again.')
+            : a('تعذّر الاتصال بالسيرفر. جرّب مرة أخرى.', 'The server could not be reached. Please try again.'),
+      );
+    }
+  };
+  return (
+    <div className="fixed inset-0 z-[70] grid place-items-center p-6" role="dialog" aria-modal="true" aria-label={a('مفتاح المالك', 'Owner key')}>
+      <button type="button" tabIndex={-1} aria-label="close" className="anim-fade absolute inset-0 bg-black/40" onClick={onNo} />
+      <form
+        className="anim-rise relative w-full max-w-sm rounded-3xl bg-white p-6 shadow-pop"
+        onSubmit={(e) => {
+          e.preventDefault();
+          go();
+        }}
+      >
+        <h2 className="text-[20px] font-semibold">{a('مفتاح المالك', 'Owner key')}</h2>
+        <p className="mt-2 text-[14px] leading-relaxed text-muted">
+          {a(
+            'النشر للزبائن متاح لصاحب المطعم فقط. اكتب المفتاح الذي ظهر عند تشغيل السيرفر (محفوظ عليه في الملف OWNER-KEY.txt). يُطلب مرة واحدة على هذا الجهاز.',
+            'Only the owner can publish to guests. Enter the key shown when the server first started (kept on it in OWNER-KEY.txt). It is asked for once on this device.',
+          )}
+        </p>
+        <input
+          ref={input}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          dir="ltr"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
+          aria-label={a('مفتاح المالك', 'Owner key')}
+          className="mt-4 h-12 w-full rounded-2xl border border-line bg-page px-4 text-center font-mono text-[16px] tracking-wider outline-none focus:border-brand"
+        />
+        {msg && (
+          <p role="alert" className="mt-3 text-[14px] text-[#b3261e]">
+            {msg}
+          </p>
+        )}
+        <div className="mt-5 flex gap-3">
+          <button type="button" onClick={onNo} className="h-12 flex-1 rounded-full border border-line font-medium">
+            {a('إلغاء', 'Cancel')}
+          </button>
+          <button type="submit" disabled={!value.trim() || busy} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-brand font-medium text-brand-ink disabled:opacity-50">
+            {busy && <Loader2 size={17} className="animate-spin" />}
+            {a('تأكيد ونشر', 'Confirm and publish')}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 function Panel({ onLock }: { onLock: () => void }) {
-  const { saveState, undo, canUndo, data, mode, publish, unpublished } = useData();
+  const { saveState, undo, canUndo, data, mode, server, seekServer, publish, unpublished } = useData();
+  const [keyAsk, setKeyAsk] = useState<'' | 'ask' | 'wrong'>('');
+  useEffect(() => seekServer(), [seekServer]);
   const { sample } = useAI();
   const a = useA();
   const { lang, toggle } = useLang();
@@ -175,9 +253,19 @@ function Panel({ onLock }: { onLock: () => void }) {
     setPubState('busy');
     try {
       await publish();
-      // The page reloads to the new version by itself.
+      // Inside Claude the page reloads to the new version by itself. On the owner's server it stays, and says so.
+      if (!cloud) {
+        setPubState('');
+        setToast(a('تم النشر للزبائن ✓', 'Published to guests ✓'));
+        window.setTimeout(() => setToast(''), 2600);
+      }
     } catch (e) {
       const c = errCode(e);
+      if (c === 'key_needed' || c === 'key_wrong') {
+        setPubState('');
+        setKeyAsk(c === 'key_wrong' ? 'wrong' : 'ask');
+        return;
+      }
       setPubState(
         c === 'conflict'
           ? ''
@@ -185,7 +273,7 @@ function Panel({ onLock }: { onLock: () => void }) {
             ? a('النشر متاح لمالك الحساب فقط.', 'Only the account owner can publish.')
             : c === 'rate_limited'
               ? a('نشرت كثيراً خلال وقت قصير. جرّب بعد دقائق.', 'Published too often. Try again in a few minutes.')
-              : c === 'too_large'
+              : c === 'too_large' || c === 'bad_menu'
                 ? a('المنيو كبير جداً للنشر.', 'The menu is too large to publish.')
                 : a('تعذّر النشر الآن. جرّب مرة أخرى.', 'Could not publish right now. Please try again.'),
       );
@@ -197,7 +285,7 @@ function Panel({ onLock }: { onLock: () => void }) {
     { id: 'categories', label: a('الأقسام', 'Categories') },
     { id: 'menus', label: a('القوائم', 'Menus') },
     { id: 'modifiers', label: a('الإضافات', 'Add-ons') },
-    { id: 'ai', label: a('✨ الذكاء الاصطناعي', '✨ AI'), hidden: !sample },
+    { id: 'ai', label: a('✨ الذكاء الاصطناعي', '✨ AI'), hidden: !__CLOUD__ || !sample },
     { id: 'settings', label: a('الإعدادات', 'Settings') },
     { id: 'qr', label: a('رموز QR', 'QR codes') },
     { id: 'backup', label: cloud ? a('الحفظ والنسخ', 'Saving & backup') : a('النسخ الاحتياطي', 'Backup') },
@@ -208,7 +296,7 @@ function Panel({ onLock }: { onLock: () => void }) {
     categories: <CategoriesTab />,
     menus: <MenusTab />,
     modifiers: <ModifiersTab />,
-    ai: <AiTab />,
+    ai: __CLOUD__ ? <AiTab /> : null,
     settings: <SettingsTab />,
     qr: <QrTab />,
     backup: <BackupTab />,
@@ -267,7 +355,7 @@ function Panel({ onLock }: { onLock: () => void }) {
               {unpublished && <span className="absolute -end-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-[#e0a526]" aria-label={a('تعديلات لم تُنشر', 'Unpublished changes')} />}
             </button>
           )}
-          {cloud && <claude-share style={{ '--claude-height': '44px', '--claude-radius': '999px' } as CSSProperties} />}
+          {__CLOUD__ && cloud && <claude-share style={{ '--claude-height': '44px', '--claude-radius': '999px' } as CSSProperties} />}
           <button type="button" onClick={toggle} aria-label="language" className="grid h-11 w-11 place-items-center rounded-full border border-line">
             <Globe size={18} />
           </button>
@@ -296,11 +384,13 @@ function Panel({ onLock }: { onLock: () => void }) {
             ))}
         </nav>
       </header>
-      {cloud && unpublished && publish && (
+      {(cloud || server) && unpublished && publish && (
         <div className="no-print border-b border-[#f0dca8] bg-[#fdf4dc]">
           <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 px-4 py-2.5 text-[14px] text-[#6b4e00] sm:px-6">
             <span className="min-w-0 flex-1">
-              {a('تعديلاتك محفوظة وتظهر على أجهزتك. الزبائن على الرابط العام يرونها بعد «نشر للزبائن».', 'Your changes are saved and show on your devices. Guests on the public link see them after “Publish”.')}
+              {!cloud
+                ? a('تعديلاتك محفوظة على هذا الجهاز. الزبائن يرونها بعد «نشر للزبائن».', 'Your changes are saved on this device. Guests see them after “Publish to guests”.')
+                : a('تعديلاتك محفوظة وتظهر على أجهزتك. الزبائن على الرابط العام يرونها بعد «نشر للزبائن».', 'Your changes are saved and show on your devices. Guests on the public link see them after “Publish”.')}
             </span>
             <button type="button" onClick={() => setAsk(true)} className="h-9 rounded-full bg-[#6b4e00] px-4 text-[13px] font-medium text-white">
               {a('انشر الآن', 'Publish now')}
@@ -317,13 +407,27 @@ function Panel({ onLock }: { onLock: () => void }) {
       {ask && (
         <Confirm
           danger={false}
-          text={a(
-            'نشر المنيو الحالي للزبائن؟ كل من يفتح الرابط العام أو يمسح رمز QR سيرى هذه النسخة. الصفحة ستُعاد تحميلها بعد النشر.',
-            'Publish the current menu to guests? Everyone on the public link or QR codes will see this version. The page reloads after publishing.',
-          )}
+          text={
+            cloud
+              ? a(
+                  'نشر المنيو الحالي للزبائن؟ كل من يفتح الرابط العام أو يمسح رمز QR سيرى هذه النسخة. الصفحة ستُعاد تحميلها بعد النشر.',
+                  'Publish the current menu to guests? Everyone on the public link or QR codes will see this version. The page reloads after publishing.',
+                )
+              : a('نشر المنيو الحالي للزبائن؟ كل من يفتح الرابط أو يمسح رمز QR سيرى هذه النسخة.', 'Publish the current menu to guests? Everyone who opens the link or scans a QR code will see this version.')
+          }
           yes={a('نشر', 'Publish')}
           onNo={() => setAsk(false)}
           onYes={doPublish}
+        />
+      )}
+      {keyAsk && (
+        <OwnerKey
+          wrong={keyAsk === 'wrong'}
+          onNo={() => setKeyAsk('')}
+          onOk={() => {
+            setKeyAsk('');
+            doPublish();
+          }}
         />
       )}
       {toast && <Toast text={toast} />}

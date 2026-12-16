@@ -65,6 +65,7 @@ interface Runtime {
 }
 
 const rt = (): Runtime | null => {
+  if (!__CLOUD__) return null;
   const c = (globalThis as { claude?: Runtime }).claude;
   return c && typeof c.use === 'function' ? c : null;
 };

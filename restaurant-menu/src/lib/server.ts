@@ -1,0 +1,84 @@
+// The site's own server (server/server.mjs): lets the owner publish from the admin panel.
+// The owner key is typed once on a device and kept there; it is never part of the menu.
+import type { MenuData } from '../types';
+
+const KEY = 'offcafe.ownerKey';
+
+export const ownerKey = {
+  get(): string {
+    try {
+      return localStorage.getItem(KEY) ?? '';
+    } catch {
+      return '';
+    }
+  },
+  set(v: string) {
+    try {
+      localStorage.setItem(KEY, v.trim());
+    } catch {
+      /* storage blocked: the key is asked for again next time */
+    }
+  },
+  clear() {
+    try {
+      localStorage.removeItem(KEY);
+    } catch {
+      /* nothing kept */
+    }
+  },
+};
+
+/** What went wrong, for the panel to put into words. */
+export type ServerError = 'key_needed' | 'key_wrong' | 'rate_limited' | 'too_large' | 'bad_menu' | 'server';
+const fail = (code: ServerError): never => {
+  throw { code };
+};
+const codeOf = (status: number): ServerError => (status === 401 ? 'key_wrong' : status === 429 ? 'rate_limited' : status === 413 ? 'too_large' : status === 422 ? 'bad_menu' : 'server');
+const auth = (key: string) => ({ Authorization: `Bearer ${key}` });
+
+/** True when this site is served by the menu server, so publishing is possible. */
+export async function serverInfo(): Promise<boolean> {
+  try {
+    if (!/^https?:$/.test(location.protocol)) return false;
+    const res = await fetch('./api/info', { cache: 'no-store' });
+    if (!res.ok) return false;
+    const info = (await res.json()) as { app?: string; publish?: boolean };
+    return info.app === 'menu' && info.publish === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Ask the server whether a key is the owner's. */
+export async function checkKey(key: string): Promise<'ok' | ServerError> {
+  try {
+    const res = await fetch('./api/login', { method: 'POST', headers: auth(key) });
+    return res.ok ? 'ok' : codeOf(res.status);
+  } catch {
+    return 'server';
+  }
+}
+
+/** Store a picture on the server; the address to use for it comes back. */
+export async function uploadPhoto(key: string, blob: Blob): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch('./api/photo', { method: 'POST', headers: { ...auth(key), 'Content-Type': blob.type || 'application/octet-stream' }, body: blob });
+  } catch {
+    return fail('server');
+  }
+  if (!res.ok) return fail(codeOf(res.status));
+  const { url } = (await res.json()) as { url?: string };
+  return typeof url === 'string' && url ? url : fail('server');
+}
+
+/** Make this menu the one guests see. */
+export async function putMenu(key: string, menu: MenuData): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch('./api/menu', { method: 'PUT', headers: { ...auth(key), 'Content-Type': 'application/json' }, body: JSON.stringify(menu) });
+  } catch {
+    return fail('server');
+  }
+  if (!res.ok) fail(codeOf(res.status));
+}

@@ -10,7 +10,7 @@ import { saveFile } from '../lib/save';
 const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 
 export default function BackupTab() {
-  const { data, replace, published, source, savedAt, saveState, mode } = useData();
+  const { data, replace, published, source, savedAt, saveState, mode, server } = useData();
   const cloud = mode === 'cloud';
   const a = useA();
   const file = useRef<HTMLInputElement>(null);
@@ -89,12 +89,17 @@ export default function BackupTab() {
     <div className="grid gap-5 lg:grid-cols-2">
       <Card title={a('أين تُحفظ البيانات؟', 'Where is the menu saved?')}>
         <p className="leading-relaxed text-muted">
-          {cloud
+          {__CLOUD__ && cloud
             ? a(
                 'كل تعديل يُحفظ تلقائياً في حسابك على Claude، ويظهر فوراً على أي جهاز تفتح منه المنيو وأنت مسجّل الدخول (مثل آيباد المطعم). الزبائن الذين يفتحون الرابط العام أو رموز QR يرون آخر نسخة نشرتها بزر «نشر للزبائن».',
                 'Every change is saved automatically to your Claude account and shows at once on any device where you are signed in (like the café iPad). Guests on the public link or QR codes see the last version you sent with “Publish to guests”.',
               )
-            : a(
+            : server
+              ? a(
+                  'كل تعديل يُحفظ أولاً على هذا الجهاز. عند الضغط على «نشر للزبائن» يُرفع إلى السيرفر، ويراه كل من يفتح المنيو خلال دقيقتين على الأكثر. السيرفر يحتفظ بآخر 30 نسخة منشورة.',
+                  'Every change is saved on this device first. “Publish to guests” sends it to the server, and everyone who opens the menu sees it within two minutes. The server keeps the last 30 published copies.',
+                )
+              : a(
                 'كل تعديل يُحفظ تلقائياً داخل متصفح هذا الجهاز (الآيباد). الأجهزة الأخرى لا ترى التعديلات حتى تنشر ملف menu.json على موقعك، أو تستورده فيها.',
                 'Every change is saved automatically in this device’s browser. Other devices only see it once you publish menu.json on your site, or import it on them.',
               )}
@@ -120,7 +125,7 @@ export default function BackupTab() {
             <dd>
               {source === 'local'
                 ? a('هذا الجهاز', 'This device')
-                : source === 'cloud'
+                : __CLOUD__ && source === 'cloud'
                   ? a('حسابك على Claude', 'Your Claude account')
                   : source === 'published' || source === 'baked'
                     ? a('النسخة المنشورة', 'Published copy')

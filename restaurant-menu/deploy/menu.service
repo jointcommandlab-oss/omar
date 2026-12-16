@@ -1,0 +1,17 @@
+# Without Docker: copy to /etc/systemd/system/menu.service, adjust the two paths, then
+#   systemctl daemon-reload && systemctl enable --now menu
+[Unit]
+Description=Menu site
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/menu
+ExecStart=/usr/bin/node /opt/menu/server.mjs
+Environment=PORT=8080 HOST=127.0.0.1 TRUST_PROXY=1 QUIET=1
+Restart=always
+User=www-data
+NoNewPrivileges=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
