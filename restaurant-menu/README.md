@@ -37,9 +37,11 @@
 `npm run build:site` يجهّز مجلد `release/off-cafe-menu/` (ومعه `release/off-cafe-menu.tar.gz`): الموقع + خادم صغير `server.mjs` بلا أي مكتبات، وملفات Docker و nginx و systemd ودليل التشغيل `README.md`.
 
 - الموقع المبني بهذه الطريقة لا يحمل أي كود أو نص خاص بـ Claude (المفتاح `__CLOUD__` في `vite.config.ts` و `src/env.d.ts` يحذفه وقت البناء، و `scripts/release.mjs` يرفض الحزمة إن وُجد فيها ذكر له).
-- **النشر من لوحة الإدارة:** على هذا السيرفر يظهر زر «نشر للزبائن»؛ يطلب **مفتاح المالك** مرة واحدة على الجهاز (ينشئه السيرفر أول تشغيل ويحفظه في `data/OWNER-KEY.txt`)، يرفع الصور الجديدة ثم المنيو. الزبائن يرونه عند فتح المنيو، والشاشات المفتوحة تتحدث خلال دقيقتين.
+- **الحفظ والنشر من لوحة الإدارة:** على هذا السيرفر تطلب اللوحة **مفتاح المالك** مرة واحدة على الجهاز (ينشئه السيرفر أول تشغيل ويكتبه في `OWNER-KEY.txt` داخل مجلد البيانات). بعدها كل تعديل يُحفظ تلقائياً في قاعدة البيانات، والصور الجديدة تُرفع فوراً، و«نشر للزبائن» يجعل النسخة ظاهرة للجميع. الشاشات المفتوحة تتحدث خلال دقيقتين.
 - الكود: `server/server.mjs` (الخادم)، `src/lib/server.ts` (اتصال الصفحة به)، `deploy/` (ملفات التشغيل).
-- التشغيل: `DOMAIN=menu.example.com docker compose up -d --build` داخل المجلد، أو `node server.mjs` خلف nginx. التفاصيل في `deploy/README.md`.
+- **قاعدة البيانات:** الخادم يحفظ كل شيء في SQLite (`menu.db`، مبنية داخل Node 22): نسخة عمل المالك (تُحفظ مع كل تعديل وتظهر على كل أجهزته)، المنيو المنشور وآخر 30 نسخة منه، ومفتاح المالك كـ hash. الصور في `uploads/`.
+- **التثبيت بأمر واحد على Ubuntu/Debian** (كـ root): `curl -fsSL https://raw.githubusercontent.com/jointcommandlab-oss/omar/refs/heads/claude/practical-ptolemy-jgy45p/restaurant-menu/deploy/install.sh | bash`. ينزّل الموقع (`deploy/site-bundle` + `public/`) والخادم، يجلب Node 22 الرسمي بجانب التطبيق، ينشئ خدمة systemd باسم `offcafe-menu` وبيانات في `/var/lib/offcafe-menu`، ويضع Caddy أمامه بشهادة HTTPS تلقائية (إن كان المنفذان 80/443 مستخدمين من برنامج آخر لا يلمسهما ويعطي رابطاً بالمنفذ 8787). الدومين: `DOMAIN=menu.example.com` قبل `bash`، أو لاحقاً `offcafe-menu domain menu.example.com`. أوامر لاحقة: `offcafe-menu status | key | logs | update | backup`.
+- بديل: `DOMAIN=menu.example.com docker compose up -d --build` داخل مجلد الحزمة، أو `node server.mjs` خلف nginx. التفاصيل في `deploy/README.md`.
 
 ## الاستضافة على موقع خاص بدون خادم (اختياري)
 

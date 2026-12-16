@@ -12,6 +12,14 @@ cpSync('dist', path.join(out, 'site'), { recursive: true });
 copyFileSync('server/server.mjs', path.join(out, 'server.mjs'));
 for (const f of ['Dockerfile', '.dockerignore', 'docker-compose.yml', 'Caddyfile', 'nginx.conf.example', 'menu.service', 'README.md']) copyFileSync(path.join('deploy', f), path.join(out, f));
 
+// The built page and scripts alone, kept in the repository: the server installer joins them
+// with public/ (photos, icons) so nothing has to be built on the server.
+const bundle = path.join('deploy', 'site-bundle');
+rmSync(bundle, { recursive: true, force: true });
+mkdirSync(bundle, { recursive: true });
+copyFileSync(path.join('dist', 'index.html'), path.join(bundle, 'index.html'));
+cpSync(path.join('dist', 'assets'), path.join(bundle, 'assets'), { recursive: true });
+
 // The package is the owner's own product: nothing in it names the tools it was built with.
 const banned = /claude|anthropic|jointcommand/i;
 const found = [];

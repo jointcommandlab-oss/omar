@@ -10,8 +10,9 @@ import { tx } from '../lib/format';
 import { Card, Field, ImageInput, inputCls, NumberInput, TextPair, Toggle } from './fields';
 
 export default function SettingsTab() {
-  const { data, update, savePhoto, server } = useData();
-  const [keySaved, setKeySaved] = useState(() => !!ownerKey.get());
+  const { data, update, savePhoto, server, serverSync, syncServer } = useData();
+  const [cleared, setCleared] = useState(false);
+  const keySaved = !cleared && (serverSync || !!ownerKey.get());
   const a = useA();
   const { lang } = useLang();
   const s = data.settings;
@@ -223,20 +224,21 @@ export default function SettingsTab() {
         <Card title={a('مفتاح المالك على هذا الجهاز', 'Owner key on this device')}>
           <p className="text-[14px] text-muted">
             {a(
-              'النشر للزبائن يحتاج مفتاح المالك الذي أنشأه السيرفر. يُكتب مرة واحدة ويُحفظ على هذا الجهاز فقط. احذفه من هنا إذا كان الجهاز مشتركاً.',
-              'Publishing to guests needs the owner key the server made. It is typed once and kept on this device only. Remove it here if the device is shared.',
+              'حفظ التعديلات على السيرفر ونشرها للزبائن يحتاجان مفتاح المالك الذي أنشأه السيرفر. يُكتب مرة واحدة ويُحفظ على هذا الجهاز فقط. احذفه من هنا إذا كان الجهاز مشتركاً.',
+              'Saving changes on the server and publishing them to guests need the owner key the server made. It is typed once and kept on this device only. Remove it here if the device is shared.',
             )}
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <span data-testid="owner-key-state" className="text-[15px] font-medium">
-              {keySaved ? a('المفتاح محفوظ على هذا الجهاز ✓', 'The key is kept on this device ✓') : a('غير محفوظ: سيُطلب عند النشر', 'Not kept: it is asked for when you publish')}
+              {keySaved ? a('المفتاح محفوظ على هذا الجهاز ✓', 'The key is kept on this device ✓') : a('غير محفوظ: سيُطلب عند فتح الإدارة أو النشر', 'Not kept: it is asked for when you open the panel or publish')}
             </span>
             {keySaved && (
               <button
                 type="button"
                 onClick={() => {
                   ownerKey.clear();
-                  setKeySaved(false);
+                  setCleared(true);
+                  syncServer();
                 }}
                 className="h-10 rounded-full border border-line px-4 text-[14px]"
               >

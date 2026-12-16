@@ -5,7 +5,7 @@ import { idbGet, idbSet, session } from './db';
 import { errCode, inClaude, use, type ArtifactCap, type Assets, type Db, type DocSnap, type UserCap } from './claude';
 import { buildPageHtml, hasInlinePhotos, publicCopy, readBaked } from './page';
 import { dataUrlToBlob } from './image';
-import { ownerKey, putMenu, serverInfo, uploadPhoto } from './server';
+import { getDraft, ownerKey, putDraft, putMenu, serverInfo, uploadPhoto } from './server';
 
 export type SaveState = 'saved' | 'saving' | 'error' | 'memory' | 'connecting' | 'offline' | 'readonly' | 'tooBig';
 export type Source = 'local' | 'published' | 'sample' | 'cloud' | 'baked';
@@ -23,6 +23,10 @@ interface Store {
   server: boolean;
   /** Ask whether it does. The admin panel calls this; a guest's visit never does. */
   seekServer: () => void;
+  /** On that server: the owner key is on this device and the server accepts it, so every edit is saved there. */
+  serverSync: boolean;
+  /** Call after the owner key was entered: brings the working copy from the server, or sends this device's. */
+  syncServer: () => Promise<void>;
   /** Cloud: the database answered, edits are safe to make. Local: always true. */
   synced: boolean;
   source: Source;
@@ -342,6 +346,136 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return queue.current;
   }, [writeCloud, role]);
 
+  // ---------- The owner's own server: the working copy lives in its database ----------
+  const [serverSync, setServerSync] = useState(false);
+  const syncOn = useRef(false);
+  const pushTimer = useRef<number | undefined>(undefined);
+  const pushing = useRef<Promise<void>>(Promise.resolve());
+  const pushedAt = useRef(0);
+
+  /** Move pictures still held inside the menu to the server, so the menu itself stays small. */
+  const uploadInline = useCallback(async (d: MenuData, key: string): Promise<MenuData> => {
+    if (!hasInlinePhotos(d)) return d;
+    const out = copy(d);
+    const up = async (v?: string) => {
+      if (!v || !v.startsWith('data:')) return v;
+      const hit = uploaded.current.get(v);
+      if (hit) return hit;
+      const url = await uploadPhoto(key, dataUrlToBlob(v));
+      uploaded.current.set(v, url);
+      return url;
+    };
+    out.settings.logo = await up(out.settings.logo);
+    out.settings.cover = await up(out.settings.cover);
+    for (const c of out.categories) c.image = await up(c.image);
+    for (const i of out.items) {
+      i.image = await up(i.image);
+      i.thumb = await up(i.thumb);
+    }
+    return out;
+  }, []);
+
+  /** Send this device's working copy to the server, one save at a time. */
+  const pushDraft = useCallback(() => {
+    pushing.current = pushing.current.then(async () => {
+      const key = ownerKey.get();
+      if (!syncOn.current || !key) {
+        // The key was removed from this device: edits stay here until it is entered again.
+        syncOn.current = false;
+        setServerSync(false);
+        dirty.current = false;
+        setSaveState('saved');
+        return;
+      }
+      if (latest.current.updatedAt <= pushedAt.current) {
+        setSaveState('saved');
+        return;
+      }
+      setSaveState('saving');
+      try {
+        let d = latest.current;
+        const clean = await uploadInline(d, key);
+        if (clean !== d && latest.current.updatedAt === d.updatedAt) {
+          latest.current = clean;
+          setData(clean);
+          idbSet(KEY, clean).catch(() => {});
+        }
+        d = clean;
+        await putDraft(key, publicCopy(d));
+        pushedAt.current = d.updatedAt;
+        if (latest.current.updatedAt <= pushedAt.current) {
+          dirty.current = false;
+          setSaveState('saved');
+          setSavedAt(Date.now());
+        }
+      } catch (e) {
+        const code = errCode(e);
+        if (code === 'key_wrong') {
+          ownerKey.clear();
+          syncOn.current = false;
+          setServerSync(false);
+        }
+        setSaveState(code === 'too_large' || code === 'bad_menu' ? 'tooBig' : 'offline');
+      }
+    });
+    return pushing.current;
+  }, [uploadInline]);
+
+  /** After the key is known: take the server's working copy if it is newer, else send this device's. */
+  const syncServer = useCallback(async () => {
+    const key = ownerKey.get();
+    if (cloud) return;
+    if (!key) {
+      syncOn.current = false;
+      setServerSync(false);
+      return;
+    }
+    try {
+      const remote = normalize(await getDraft(key));
+      syncOn.current = true;
+      setServerSync(true);
+      if (remote && remote.updatedAt >= MENU_STAMP && remote.updatedAt > latest.current.updatedAt) {
+        pushedAt.current = remote.updatedAt;
+        latest.current = remote;
+        setData(remote);
+        setSource('local');
+        idbSet(KEY, remote).catch(() => {});
+      } else {
+        pushedAt.current = remote?.updatedAt ?? 0;
+        await pushDraft();
+      }
+    } catch (e) {
+      if (errCode(e) === 'key_wrong') ownerKey.clear();
+      syncOn.current = false;
+      setServerSync(false);
+    }
+  }, [cloud, pushDraft]);
+
+  const sought = useRef(false);
+  const seekServer = useCallback(() => {
+    if (cloud || sought.current) return;
+    sought.current = true;
+    serverInfo().then((yes) => {
+      if (!yes) return;
+      setServer(true);
+      syncServer();
+    });
+  }, [cloud, syncServer]);
+
+  // A device that comes back online, or back to the front, sends what it still holds.
+  useEffect(() => {
+    if (cloud) return;
+    const again = () => {
+      if (syncOn.current && document.visibilityState === 'visible' && latest.current.updatedAt > pushedAt.current) pushDraft();
+    };
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [cloud, pushDraft]);
+
   const persist = useCallback(
     (next: MenuData) => {
       dirty.current = true;
@@ -355,10 +489,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
           }
           try {
             await idbSet(KEY, next);
+            navigator.storage?.persist?.().catch(() => {});
+            if (syncOn.current) {
+              // Kept on this device; now to the server's database (it says "saved" when that is done).
+              window.clearTimeout(pushTimer.current);
+              pushTimer.current = window.setTimeout(pushDraft, 700);
+              return;
+            }
             dirty.current = false;
             setSaveState('saved');
             setSavedAt(Date.now());
-            navigator.storage?.persist?.().catch(() => {});
           } catch {
             setSaveState('error');
           }
@@ -366,7 +506,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         cloud ? 800 : 400,
       );
     },
-    [cloud, flushCloud],
+    [cloud, flushCloud, pushDraft],
   );
 
   // Never lose the last edit when the tab is hidden or closed.
@@ -375,7 +515,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (!dirty.current) return;
       window.clearTimeout(timer.current);
       if (cloud) flushCloud();
-      else idbSet(KEY, latest.current).catch(() => {});
+      else {
+        idbSet(KEY, latest.current).catch(() => {});
+        if (syncOn.current) pushDraft();
+      }
     };
     document.addEventListener('visibilitychange', flush);
     window.addEventListener('pagehide', flush);
@@ -383,7 +526,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', flush);
       window.removeEventListener('pagehide', flush);
     };
-  }, [cloud, flushCloud]);
+  }, [cloud, flushCloud, pushDraft]);
 
   // Edits read the latest menu from a ref, so each one is applied exactly once.
   const commit = useCallback(
@@ -433,8 +576,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const savePhoto = useCallback(
     async (dataUrl: string) => {
+      if (!cloud) {
+        // On the owner's server a new picture goes straight up, so the menu holds only its address.
+        const key = ownerKey.get();
+        if (!syncOn.current || !key) return dataUrl;
+        try {
+          const url = await uploadPhoto(key, dataUrlToBlob(dataUrl));
+          uploaded.current.set(dataUrl, url);
+          return url;
+        } catch {
+          return dataUrl; // kept inside the menu for now; it goes up with the next save
+        }
+      }
       const assets = caps.current.assets;
-      if (!cloud || !assets) return dataUrl;
+      if (!assets) return dataUrl;
       const { url } = await assets.upload(dataUrlToBlob(dataUrl));
       uploaded.current.set(dataUrl, url);
       return url;
@@ -442,50 +597,31 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [cloud],
   );
 
-  const sought = useRef(false);
-  const seekServer = useCallback(() => {
-    if (cloud || sought.current) return;
-    sought.current = true;
-    serverInfo().then((yes) => yes && setServer(true));
-  }, [cloud]);
-
   // On the owner's own server: pictures go up first, then the menu guests download.
   const publishServer = useCallback(async () => {
     const key = ownerKey.get();
     if (!key) throw { code: 'key_needed' };
     window.clearTimeout(timer.current);
+    window.clearTimeout(pushTimer.current);
+    await pushing.current;
     let d = latest.current;
-    if (hasInlinePhotos(d)) {
-      const out = copy(d);
-      const up = async (v?: string) => {
-        if (!v || !v.startsWith('data:')) return v;
-        const hit = uploaded.current.get(v);
-        if (hit) return hit;
-        const url = await uploadPhoto(key, dataUrlToBlob(v));
-        uploaded.current.set(v, url);
-        return url;
-      };
-      out.settings.logo = await up(out.settings.logo);
-      out.settings.cover = await up(out.settings.cover);
-      for (const c of out.categories) c.image = await up(c.image);
-      for (const i of out.items) {
-        i.image = await up(i.image);
-        i.thumb = await up(i.thumb);
-      }
-      d = out;
-      // Keep the uploaded addresses on this device too, unless the owner has edited meanwhile.
-      if (latest.current.updatedAt === d.updatedAt) {
-        latest.current = d;
-        setData(d);
-      }
+    const clean = await uploadInline(d, key);
+    // Keep the uploaded addresses on this device too, unless the owner has edited meanwhile.
+    if (clean !== d && latest.current.updatedAt === d.updatedAt) {
+      latest.current = clean;
+      setData(clean);
     }
+    d = clean;
     await putMenu(key, publicCopy(d));
     setPublished(d);
+    pushedAt.current = Math.max(pushedAt.current, d.updatedAt);
     if (latest.current.updatedAt === d.updatedAt) {
       await idbSet(KEY, d).catch(() => {});
       dirty.current = false;
+      setSaveState('saved');
+      setSavedAt(Date.now());
     }
-  }, []);
+  }, [uploadInline]);
 
   const publish = useCallback(async () => {
     const artifact = caps.current.artifact;
@@ -522,6 +658,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       unpublished,
       server,
       seekServer,
+      serverSync,
+      syncServer,
       publish: cloud ? (canPublish ? publish : null) : server ? publishServer : null,
       savePhoto,
       update,
@@ -529,7 +667,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       undo,
       canUndo,
     }),
-    [data, ready, cloud, role, synced, source, saveState, savedAt, published, unpublished, canPublish, publish, publishServer, server, seekServer, savePhoto, update, replace, undo, canUndo],
+    [data, ready, cloud, role, synced, source, saveState, savedAt, published, unpublished, canPublish, publish, publishServer, server, seekServer, serverSync, syncServer, savePhoto, update, replace, undo, canUndo],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

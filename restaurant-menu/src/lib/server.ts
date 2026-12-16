@@ -72,6 +72,30 @@ export async function uploadPhoto(key: string, blob: Blob): Promise<string> {
   return typeof url === 'string' && url ? url : fail('server');
 }
 
+/** The owner's working copy as the server holds it, or null when it has none yet. */
+export async function getDraft(key: string): Promise<unknown | null> {
+  let res: Response;
+  try {
+    res = await fetch('./api/draft', { headers: auth(key), cache: 'no-store' });
+  } catch {
+    return fail('server');
+  }
+  if (res.status === 204) return null;
+  if (!res.ok) return fail(codeOf(res.status));
+  return res.json();
+}
+
+/** Save the owner's working copy on the server. Guests do not see it until it is published. */
+export async function putDraft(key: string, menu: MenuData): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch('./api/draft', { method: 'PUT', headers: { ...auth(key), 'Content-Type': 'application/json' }, body: JSON.stringify(menu) });
+  } catch {
+    return fail('server');
+  }
+  if (!res.ok) fail(codeOf(res.status));
+}
+
 /** Make this menu the one guests see. */
 export async function putMenu(key: string, menu: MenuData): Promise<void> {
   let res: Response;

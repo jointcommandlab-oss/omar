@@ -96,8 +96,8 @@ export default function BackupTab() {
               )
             : server
               ? a(
-                  'كل تعديل يُحفظ أولاً على هذا الجهاز. عند الضغط على «نشر للزبائن» يُرفع إلى السيرفر، ويراه كل من يفتح المنيو خلال دقيقتين على الأكثر. السيرفر يحتفظ بآخر 30 نسخة منشورة.',
-                  'Every change is saved on this device first. “Publish to guests” sends it to the server, and everyone who opens the menu sees it within two minutes. The server keeps the last 30 published copies.',
+                  'كل تعديل يُحفظ تلقائياً في قاعدة بيانات السيرفر (بعد إدخال مفتاح المالك على هذا الجهاز)، فتجده على أي جهاز تفتح منه لوحة الإدارة. عند الضغط على «نشر للزبائن» يراه كل من يفتح المنيو خلال دقيقتين على الأكثر. السيرفر يحتفظ بآخر 30 نسخة منشورة.',
+                  'Every change is saved automatically in the server’s database (once the owner key is entered on this device), so any device you open the panel on has it. “Publish to guests” shows it to everyone who opens the menu within two minutes. The server keeps the last 30 published versions.',
                 )
               : a(
                 'كل تعديل يُحفظ تلقائياً داخل متصفح هذا الجهاز (الآيباد). الأجهزة الأخرى لا ترى التعديلات حتى تنشر ملف menu.json على موقعك، أو تستورده فيها.',

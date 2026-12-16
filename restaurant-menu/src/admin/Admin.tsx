@@ -149,7 +149,7 @@ export default function Admin() {
 }
 
 /** On the owner's own server: the key that proves who is publishing. Typed once on a device, checked by the server. */
-function OwnerKey({ wrong, onOk, onNo }: { wrong: boolean; onOk: () => void; onNo: () => void }) {
+function OwnerKey({ wrong, publishing, onOk, onNo }: { wrong: boolean; publishing: boolean; onOk: () => void; onNo: () => void }) {
   const a = useA();
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
@@ -188,8 +188,8 @@ function OwnerKey({ wrong, onOk, onNo }: { wrong: boolean; onOk: () => void; onN
         <h2 className="text-[20px] font-semibold">{a('مفتاح المالك', 'Owner key')}</h2>
         <p className="mt-2 text-[14px] leading-relaxed text-muted">
           {a(
-            'النشر للزبائن متاح لصاحب المطعم فقط. اكتب المفتاح الذي ظهر عند تشغيل السيرفر (محفوظ عليه في الملف OWNER-KEY.txt). يُطلب مرة واحدة على هذا الجهاز.',
-            'Only the owner can publish to guests. Enter the key shown when the server first started (kept on it in OWNER-KEY.txt). It is asked for once on this device.',
+            'حفظ التعديلات على السيرفر ونشرها للزبائن متاح لصاحب المطعم فقط. اكتب المفتاح الذي ظهر عند تشغيل السيرفر. يُطلب مرة واحدة على هذا الجهاز.',
+            'Saving changes on the server and publishing them to guests is for the owner only. Enter the key shown when the server was set up. It is asked for once on this device.',
           )}
         </p>
         <input
@@ -211,11 +211,11 @@ function OwnerKey({ wrong, onOk, onNo }: { wrong: boolean; onOk: () => void; onN
         )}
         <div className="mt-5 flex gap-3">
           <button type="button" onClick={onNo} className="h-12 flex-1 rounded-full border border-line font-medium">
-            {a('إلغاء', 'Cancel')}
+            {publishing ? a('إلغاء', 'Cancel') : a('لاحقاً', 'Later')}
           </button>
           <button type="submit" disabled={!value.trim() || busy} className="flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-brand font-medium text-brand-ink disabled:opacity-50">
             {busy && <Loader2 size={17} className="animate-spin" />}
-            {a('تأكيد ونشر', 'Confirm and publish')}
+            {publishing ? a('تأكيد ونشر', 'Confirm and publish') : a('تأكيد', 'Confirm')}
           </button>
         </div>
       </form>
@@ -224,9 +224,18 @@ function OwnerKey({ wrong, onOk, onNo }: { wrong: boolean; onOk: () => void; onN
 }
 
 function Panel({ onLock }: { onLock: () => void }) {
-  const { saveState, undo, canUndo, data, mode, server, seekServer, publish, unpublished } = useData();
+  const { saveState, undo, canUndo, data, mode, server, seekServer, serverSync, syncServer, publish, unpublished } = useData();
   const [keyAsk, setKeyAsk] = useState<'' | 'ask' | 'wrong'>('');
+  /** What entering the key should lead to: the publish that asked for it, or just saving on the server. */
+  const [keyFor, setKeyFor] = useState<'publish' | 'save'>('save');
   useEffect(() => seekServer(), [seekServer]);
+  // On the owner's server, a device without the key is asked for it once when the panel opens.
+  useEffect(() => {
+    if (!server || ownerKey.get() || session.get<boolean>('keyAsked', false)) return;
+    session.set('keyAsked', true);
+    setKeyFor('save');
+    setKeyAsk('ask');
+  }, [server]);
   const { sample } = useAI();
   const a = useA();
   const { lang, toggle } = useLang();
@@ -263,6 +272,7 @@ function Panel({ onLock }: { onLock: () => void }) {
       const c = errCode(e);
       if (c === 'key_needed' || c === 'key_wrong') {
         setPubState('');
+        setKeyFor('publish');
         setKeyAsk(c === 'key_wrong' ? 'wrong' : 'ask');
         return;
       }
@@ -309,8 +319,8 @@ function Panel({ onLock }: { onLock: () => void }) {
       </>
     ) : saveState === 'saved' ? (
       <>
-        {cloud ? <Cloud size={15} /> : <Check size={15} />}
-        {cloud ? a('محفوظ في حسابك', 'Saved to your account') : a('محفوظ', 'Saved')}
+        {cloud || serverSync ? <Cloud size={15} /> : <Check size={15} />}
+        {cloud ? a('محفوظ في حسابك', 'Saved to your account') : serverSync ? a('محفوظ على السيرفر', 'Saved on the server') : a('محفوظ', 'Saved')}
       </>
     ) : (
       <span className="flex items-center gap-1.5 text-[#b3261e]">
@@ -389,7 +399,9 @@ function Panel({ onLock }: { onLock: () => void }) {
           <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 px-4 py-2.5 text-[14px] text-[#6b4e00] sm:px-6">
             <span className="min-w-0 flex-1">
               {!cloud
-                ? a('تعديلاتك محفوظة على هذا الجهاز. الزبائن يرونها بعد «نشر للزبائن».', 'Your changes are saved on this device. Guests see them after “Publish to guests”.')
+                ? serverSync
+                  ? a('تعديلاتك محفوظة على السيرفر. الزبائن يرونها بعد «نشر للزبائن».', 'Your changes are saved on the server. Guests see them after “Publish to guests”.')
+                  : a('تعديلاتك محفوظة على هذا الجهاز فقط. الزبائن يرونها بعد «نشر للزبائن».', 'Your changes are saved on this device only. Guests see them after “Publish to guests”.')
                 : a('تعديلاتك محفوظة وتظهر على أجهزتك. الزبائن على الرابط العام يرونها بعد «نشر للزبائن».', 'Your changes are saved and show on your devices. Guests on the public link see them after “Publish”.')}
             </span>
             <button type="button" onClick={() => setAsk(true)} className="h-9 rounded-full bg-[#6b4e00] px-4 text-[13px] font-medium text-white">
@@ -423,10 +435,12 @@ function Panel({ onLock }: { onLock: () => void }) {
       {keyAsk && (
         <OwnerKey
           wrong={keyAsk === 'wrong'}
+          publishing={keyFor === 'publish'}
           onNo={() => setKeyAsk('')}
-          onOk={() => {
+          onOk={async () => {
             setKeyAsk('');
-            doPublish();
+            await syncServer();
+            if (keyFor === 'publish') doPublish();
           }}
         />
       )}

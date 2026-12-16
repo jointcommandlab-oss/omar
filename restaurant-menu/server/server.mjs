@@ -1,14 +1,15 @@
-// The menu's own server: serves the site and lets the owner publish from the admin panel.
-// Plain Node (18 or newer), no packages to install.
+// The menu's own server: serves the site, keeps the menu in a database, and lets the owner
+// save and publish from the admin panel. Plain Node (22.13 or newer), no packages to install.
 //
 //   node server.mjs                 start (PORT, HOST, SITE_DIR, DATA_DIR, TRUST_PROXY from the environment)
 //   node server.mjs --new-key       make a new owner key (the old one stops working)
 //
-// Everything the owner changes lives in DATA_DIR: menu.json (what guests see), uploads/
-// (dish photos), backups/ (earlier menus) and owner.json (the owner key, hashed).
+// Everything the owner changes lives in DATA_DIR: menu.db (a SQLite database: the owner's
+// working copy, the menu guests see and its earlier versions, the owner key as a hash, a
+// list of uploaded photos) and uploads/ (the photos themselves).
 import { createServer } from 'node:http';
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { promises as fs, existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
+import { promises as fs, existsSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -21,16 +22,73 @@ const DATA = path.resolve(process.env.DATA_DIR || path.join(HERE, 'data'));
 /** Behind nginx or Caddy the guest's address arrives in X-Forwarded-For; trust it only then. */
 const TRUST_PROXY = process.env.TRUST_PROXY === '1';
 const UPLOADS = path.join(DATA, 'uploads');
-const BACKUPS = path.join(DATA, 'backups');
-const MENU = path.join(DATA, 'menu.json');
-const OWNER = path.join(DATA, 'owner.json');
 const KEY_NOTE = path.join(DATA, 'OWNER-KEY.txt');
 
 const MAX_MENU = 3 * 1024 * 1024;
 const MAX_PHOTO = 8 * 1024 * 1024;
-const KEEP_BACKUPS = 30;
+/** Earlier published menus kept, and earlier working copies. */
+const KEEP = { published: 30, draft: 10 };
 
-for (const dir of [DATA, UPLOADS, BACKUPS]) mkdirSync(dir, { recursive: true });
+for (const dir of [DATA, UPLOADS]) mkdirSync(dir, { recursive: true });
+
+// ---------------------------------------------------------------- the database
+
+// SQLite ships inside Node; older versions say so with a warning that would fill the log.
+const warn = process.emitWarning;
+process.emitWarning = (w, ...rest) => (String(w?.message ?? w).includes('SQLite') ? undefined : warn.call(process, w, ...rest));
+let DatabaseSync;
+try {
+  ({ DatabaseSync } = await import('node:sqlite'));
+} catch {
+  console.error('This server needs Node.js 22.13 or newer: it keeps the menu in a SQLite database.');
+  process.exit(1);
+}
+const db = new DatabaseSync(path.join(DATA, 'menu.db'));
+try {
+  chmodSync(DATA, 0o700); // the working copy and the key's hash are the owner's alone
+  chmodSync(path.join(DATA, 'menu.db'), 0o600);
+} catch {
+  /* a filesystem without modes */
+}
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = NORMAL;
+  CREATE TABLE IF NOT EXISTS menus (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('published', 'draft')),
+    updated_at INTEGER NOT NULL,
+    saved_at INTEGER NOT NULL,
+    json TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS menus_kind ON menus (kind, id);
+  CREATE TABLE IF NOT EXISTS photos (
+    name TEXT PRIMARY KEY,
+    bytes INTEGER NOT NULL,
+    saved_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+`);
+const sql = {
+  latest: db.prepare('SELECT id, updated_at, saved_at, json FROM menus WHERE kind = ? ORDER BY id DESC LIMIT 1'),
+  add: db.prepare('INSERT INTO menus (kind, updated_at, saved_at, json) VALUES (?, ?, ?, ?)'),
+  prune: db.prepare('DELETE FROM menus WHERE kind = ? AND id NOT IN (SELECT id FROM menus WHERE kind = ? ORDER BY id DESC LIMIT ?)'),
+  photo: db.prepare('INSERT OR IGNORE INTO photos (name, bytes, saved_at) VALUES (?, ?, ?)'),
+  getMeta: db.prepare('SELECT value FROM meta WHERE key = ?'),
+  setMeta: db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value'),
+};
+/** The menu guests download, ready to send; rebuilt when the owner publishes. */
+let live = null;
+function loadLive() {
+  const row = sql.latest.get('published');
+  live = row ? { body: Buffer.from(row.json), gz: gzipSync(row.json), etag: `"m${row.id}"` } : null;
+}
+loadLive();
+function storeMenu(kind, d) {
+  const json = JSON.stringify(d);
+  sql.add.run(kind, d.updatedAt, Date.now(), json);
+  sql.prune.run(kind, kind, KEEP[kind]);
+  if (kind === 'published') loadLive();
+}
 
 // ---------------------------------------------------------------- the owner key
 
@@ -47,14 +105,13 @@ const hashKey = (key, salt) => scryptSync(tidy(key), salt, 32);
 function makeOwner() {
   const key = newKey();
   const salt = randomBytes(16);
-  writeFileSync(OWNER, JSON.stringify({ salt: salt.toString('hex'), hash: hashKey(key, salt).toString('hex') }), { mode: 0o600 });
+  sql.setMeta.run('owner', JSON.stringify({ salt: salt.toString('hex'), hash: hashKey(key, salt).toString('hex') }));
   writeFileSync(
     KEY_NOTE,
     `Owner key / مفتاح المالك\n\n    ${key}\n\nEnter it once in the admin panel when you publish. Keep it private.\nYou may delete this file after you have noted the key.\nيُكتب مرة واحدة في لوحة الإدارة عند النشر. احتفظ به لنفسك، ويمكنك حذف هذا الملف بعد حفظ المفتاح.\n`,
     { mode: 0o600 },
   );
   try {
-    chmodSync(OWNER, 0o600);
     chmodSync(KEY_NOTE, 0o600);
   } catch {
     /* a filesystem without modes */
@@ -66,9 +123,9 @@ if (process.argv.includes('--new-key')) {
   console.log(`New owner key: ${makeOwner()}\nAlso written to ${KEY_NOTE}`);
   process.exit(0);
 }
-if (!existsSync(OWNER)) console.log(`\nOwner key (enter it in the admin panel to publish): ${makeOwner()}\nAlso written to ${KEY_NOTE}\n`);
+if (!sql.getMeta.get('owner')) console.log(`\nOwner key (enter it in the admin panel): ${makeOwner()}\nAlso written to ${KEY_NOTE}\n`);
 
-let owner = JSON.parse(readFileSync(OWNER, 'utf8'));
+const owner = JSON.parse(sql.getMeta.get('owner').value);
 /** A key that was right once is recognised by its digest, so a burst of uploads does not hash each time. */
 let known = null;
 function keyOk(key) {
@@ -215,18 +272,32 @@ function checkMenu(d) {
   return bad;
 }
 
-async function saveMenu(d) {
-  delete d.settings.adminPin; // an old device lock never belongs in what guests download
-  if (typeof d.updatedAt !== 'number' || !Number.isFinite(d.updatedAt)) d.updatedAt = Date.now();
-  if (existsSync(MENU)) {
-    await fs.copyFile(MENU, path.join(BACKUPS, `menu-${new Date().toISOString().replace(/[:.]/g, '-')}.json`));
-    const old = (await fs.readdir(BACKUPS)).filter((f) => f.startsWith('menu-')).sort();
-    for (const f of old.slice(0, Math.max(0, old.length - KEEP_BACKUPS))) await fs.unlink(path.join(BACKUPS, f)).catch(() => {});
+/** Read a menu from a request and check it; answers the request itself when it is not one. */
+async function menuFrom(req, res) {
+  let d;
+  try {
+    d = JSON.parse((await readBody(req, MAX_MENU)).toString('utf8'));
+  } catch (e) {
+    json(res, e.status === 413 ? 413 : 400, { error: e.status === 413 ? 'too_large' : 'not_json' });
+    return null;
   }
-  const tmp = `${MENU}.${randomBytes(4).toString('hex')}.tmp`;
-  await fs.writeFile(tmp, JSON.stringify(d));
-  await fs.rename(tmp, MENU);
-  return d.updatedAt;
+  const bad = checkMenu(d);
+  if (bad) {
+    json(res, 422, { error: 'bad_menu', detail: bad });
+    return null;
+  }
+  delete d.settings.adminPin; // an old device lock never belongs on the server
+  if (typeof d.updatedAt !== 'number' || !Number.isFinite(d.updatedAt)) d.updatedAt = Date.now();
+  return d;
+}
+
+/** The published menu, as guests download it. */
+function sendLive(req, res) {
+  if (!live) return send(res, 404, 'Not found');
+  const headers = { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-cache', ETag: live.etag, Vary: 'Accept-Encoding' };
+  if (req.headers['if-none-match'] === live.etag) return send(res, 304, '', headers);
+  if (/\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) return send(res, 200, live.gz, { ...headers, 'Content-Encoding': 'gzip' });
+  return send(res, 200, live.body, headers);
 }
 
 // ---------------------------------------------------------------- requests
@@ -256,19 +327,29 @@ async function handle(req, res) {
   const get = req.method === 'GET' || req.method === 'HEAD';
 
   if (p.startsWith('/api/')) {
-    if (p === '/api/info' && get) return json(res, 200, { app: 'menu', publish: true });
+    if (p === '/api/info' && get) return json(res, 200, { app: 'menu', publish: true, database: 'sqlite' });
     if (p === '/api/login' && req.method === 'POST') return ownerOnly(req, res) ? send(res, 204) : undefined;
+    // The owner's working copy: saved with every change, seen by the owner's devices only.
+    if (p === '/api/draft' && get) {
+      if (!ownerOnly(req, res)) return;
+      const row = sql.latest.get('draft');
+      return row ? send(res, 200, row.json, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }) : send(res, 204);
+    }
+    if (p === '/api/draft' && req.method === 'PUT') {
+      if (!ownerOnly(req, res)) return;
+      const d = await menuFrom(req, res);
+      if (!d) return;
+      storeMenu('draft', d);
+      return json(res, 200, { ok: true, updatedAt: d.updatedAt });
+    }
+    // What guests see. Publishing also makes it the working copy.
     if (p === '/api/menu' && req.method === 'PUT') {
       if (!ownerOnly(req, res)) return;
-      let d;
-      try {
-        d = JSON.parse((await readBody(req, MAX_MENU)).toString('utf8'));
-      } catch (e) {
-        return json(res, e.status === 413 ? 413 : 400, { error: e.status === 413 ? 'too_large' : 'not_json' });
-      }
-      const bad = checkMenu(d);
-      if (bad) return json(res, 422, { error: 'bad_menu', detail: bad });
-      return json(res, 200, { ok: true, updatedAt: await saveMenu(d) });
+      const d = await menuFrom(req, res);
+      if (!d) return;
+      storeMenu('published', d);
+      storeMenu('draft', d);
+      return json(res, 200, { ok: true, updatedAt: d.updatedAt });
     }
     if (p === '/api/photo' && req.method === 'POST') {
       if (!ownerOnly(req, res)) return;
@@ -282,6 +363,7 @@ async function handle(req, res) {
       if (!ext) return json(res, 415, { error: 'not_a_picture' });
       const name = `${createHash('sha256').update(body).digest('hex').slice(0, 24)}${ext}`;
       await fs.writeFile(path.join(UPLOADS, name), body);
+      sql.photo.run(name, body.length, Date.now());
       return json(res, 201, { url: `uploads/${name}` });
     }
     return json(res, 404, { error: 'not_found' });
@@ -289,7 +371,7 @@ async function handle(req, res) {
 
   if (!get) return send(res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
   // What the owner published, then the site itself.
-  if (p === '/menu.json') return sendFile(req, res, DATA, 'menu.json', 'no-cache');
+  if (p === '/menu.json') return sendLive(req, res);
   if (p.startsWith('/uploads/')) return sendFile(req, res, UPLOADS, p.slice('/uploads/'.length), 'public, max-age=31536000, immutable', { 'Content-Security-Policy': "default-src 'none'" });
   if (p === '/' || p === '/index.html') return sendFile(req, res, SITE, 'index.html', 'no-cache', { 'Content-Security-Policy': CSP });
   if (p === '/sw.js') return sendFile(req, res, SITE, 'sw.js', 'no-cache');
@@ -314,4 +396,10 @@ server.listen(PORT, HOST, () => {
   if (!existsSync(path.join(SITE, 'index.html'))) console.warn(`Warning: no site found in ${SITE}`);
   console.log(`Menu server on http://${HOST}:${PORT}  (site: ${SITE}, data: ${DATA})`);
 });
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => server.close(() => process.exit(0)));
+for (const sig of ['SIGTERM', 'SIGINT'])
+  process.on(sig, () =>
+    server.close(() => {
+      db.close();
+      process.exit(0);
+    }),
+  );

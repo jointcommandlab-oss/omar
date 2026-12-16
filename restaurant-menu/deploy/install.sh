@@ -1,0 +1,249 @@
+#!/usr/bin/env bash
+# Installs or updates the menu on this server (Ubuntu or Debian, as root):
+# the site, its small server with a SQLite database, a system service, and HTTPS through Caddy.
+#
+#   bash install.sh                               the server's own name, or its IP address
+#   DOMAIN=menu.example.com bash install.sh       your own address (point its A record here first)
+#
+# Safe to run again: it updates the site and keeps the data in /var/lib/offcafe-menu.
+set -euo pipefail
+
+SOURCE="${MENU_SOURCE:-https://codeload.github.com/jointcommandlab-oss/omar/tar.gz/refs/heads/claude/practical-ptolemy-jgy45p}"
+INSTALLER="https://raw.githubusercontent.com/jointcommandlab-oss/omar/refs/heads/claude/practical-ptolemy-jgy45p/restaurant-menu/deploy/install.sh"
+SUB="restaurant-menu"
+NAME="offcafe-menu"
+# MENU_ROOT and MENU_NO_SYSTEM are for trying the installer out without touching the machine.
+ROOT="${MENU_ROOT:-}"
+NO_SYSTEM="${MENU_NO_SYSTEM:-0}"
+APP="$ROOT/opt/$NAME"
+DATA="$ROOT/var/lib/$NAME"
+RUN_USER="offcafe"
+PORT="${MENU_PORT:-8787}"
+DOMAIN="${DOMAIN:-}"
+
+say() { printf '\n==> %s\n' "$*"; }
+note() { printf '    %s\n' "$*"; }
+warn() { printf '!!  %s\n' "$*"; }
+die() { printf 'xx  %s\n' "$*" >&2; exit 1; }
+sys() { [ "$NO_SYSTEM" = 1 ] || "$@"; }
+
+if [ "$NO_SYSTEM" != 1 ]; then
+  [ "$(id -u)" = 0 ] || die "Run this as root."
+  command -v systemctl >/dev/null || die "This installer needs systemd."
+  command -v apt-get >/dev/null || die "This installer is for Ubuntu or Debian."
+fi
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+export DEBIAN_FRONTEND=noninteractive
+
+say "Preparing"
+MISSING=""
+for tool in curl tar xz; do command -v "$tool" >/dev/null || MISSING="$MISSING $tool"; done
+if [ -n "$MISSING" ]; then
+  sys apt-get update -qq </dev/null
+  sys apt-get install -y -qq curl tar xz-utils ca-certificates </dev/null
+fi
+
+# ---------------------------------------------------------------- the site and its server
+say "Downloading the menu"
+curl -fsSL --retry 3 "$SOURCE" -o "$TMP/src.tgz"
+mkdir "$TMP/src"
+tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards \
+  "*/$SUB/public/*" "*/$SUB/deploy/site-bundle/*" "*/$SUB/server/server.mjs"
+[ -f "$TMP/src/deploy/site-bundle/index.html" ] || die "The download is incomplete (no site)."
+[ -f "$TMP/src/server/server.mjs" ] || die "The download is incomplete (no server)."
+
+REL="$APP/releases/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$REL/site"
+cp -a "$TMP/src/public/." "$REL/site/"
+cp -a "$TMP/src/deploy/site-bundle/." "$REL/site/"
+cp "$TMP/src/server/server.mjs" "$REL/server.mjs"
+note "$(find "$REL/site" -type f | wc -l) files, $(du -sh "$REL/site" | cut -f1)"
+
+# ---------------------------------------------------------------- Node.js, kept beside the app
+node_ok() {
+  [ -x "$APP/node/bin/node" ] && "$APP/node/bin/node" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)' 2>/dev/null
+}
+if ! node_ok; then
+  say "Getting Node.js"
+  case "$(uname -m)" in
+    x86_64) ARCH=x64 ;;
+    aarch64 | arm64) ARCH=arm64 ;;
+    *) die "Unsupported processor: $(uname -m)" ;;
+  esac
+  DIST="https://nodejs.org/dist/latest-v22.x"
+  curl -fsSL --retry 3 "$DIST/SHASUMS256.txt" -o "$TMP/SHASUMS256.txt"
+  FILE="$(grep -oE "node-v22\.[0-9]+\.[0-9]+-linux-$ARCH\.tar\.xz" "$TMP/SHASUMS256.txt" | head -1)"
+  [ -n "$FILE" ] || die "Could not find a Node.js download for this processor."
+  curl -fsSL --retry 3 "$DIST/$FILE" -o "$TMP/$FILE"
+  (cd "$TMP" && grep " $FILE\$" SHASUMS256.txt | sha256sum -c - >/dev/null) || die "The Node.js download is damaged."
+  rm -rf "$APP/node.new"
+  mkdir -p "$APP/node.new"
+  tar -xJf "$TMP/$FILE" -C "$APP/node.new" --strip-components=1
+  rm -rf "$APP/node"
+  mv "$APP/node.new" "$APP/node"
+  note "$("$APP/node/bin/node" --version)"
+fi
+
+# ---------------------------------------------------------------- where it answers
+IP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i == "src") print $(i + 1)}' | head -1 || true)"
+[ -n "$IP" ] || IP="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
+
+# Does this name point at this server, as the rest of the internet sees it?
+points_here() {
+  [ -n "$IP" ] || return 1
+  curl -fsS --max-time 8 "https://dns.google/resolve?name=$1&type=A" 2>/dev/null | grep -q "\"data\":\"$IP\"" && return 0
+  curl -fsS --max-time 8 -H 'accept: application/dns-json' "https://cloudflare-dns.com/dns-query?name=$1&type=A" 2>/dev/null | grep -q "\"data\":\"$IP\""
+}
+
+mkdir -p "$APP"
+[ -n "$DOMAIN" ] || DOMAIN="$(cat "$APP/domains" 2>/dev/null || true)"
+DOMAIN="$(printf '%s' "$DOMAIN" | tr ',' ' ' | tr -s ' ' | sed 's/^ //; s/ $//' | tr 'A-Z' 'a-z')"
+for d in $DOMAIN; do
+  printf '%s' "$d" | grep -qE '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' || die "Not a valid address: $d"
+done
+if [ -z "$DOMAIN" ]; then
+  # No address given: the name the hosting company gave this server works, if it points here.
+  OWN="$(hostname -f 2>/dev/null || hostname)"
+  case "$OWN" in *.*) if points_here "$OWN"; then DOMAIN="$OWN"; fi ;; esac
+fi
+for d in $DOMAIN; do
+  points_here "$d" || warn "$d does not point at this server ($IP) yet. Set its A record; HTTPS starts by itself once it does."
+done
+printf '%s\n' "$DOMAIN" >"$APP/domains"
+
+# Something else already answering on the web ports is left alone.
+listeners() { ss -ltnpH "sport = :$1" 2>/dev/null || true; }
+FRONT=caddy
+if [ "$NO_SYSTEM" != 1 ]; then
+  for p in 80 443; do
+    L="$(listeners "$p")"
+    if [ -n "$L" ] && ! printf '%s' "$L" | grep -q '"caddy"'; then FRONT=direct; fi
+  done
+  if [ "$FRONT" = caddy ] && [ -f /etc/caddy/Caddyfile ] && ! grep -q "# $NAME" /etc/caddy/Caddyfile && ! grep -q '/usr/share/caddy' /etc/caddy/Caddyfile; then
+    FRONT=direct # a Caddy set up by someone else: not ours to rewrite
+  fi
+fi
+[ "${MENU_FRONT:-}" = "" ] || FRONT="$MENU_FRONT"
+
+# ---------------------------------------------------------------- the service
+say "Starting the menu"
+if [ "$NO_SYSTEM" != 1 ]; then
+  id "$RUN_USER" >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin "$RUN_USER"
+fi
+mkdir -p "$DATA"
+sys chown -R "$RUN_USER:$RUN_USER" "$DATA"
+chmod 700 "$DATA"
+ln -sfn "$REL" "$APP/current"
+
+if [ "$FRONT" = caddy ]; then BIND=127.0.0.1; PROXY=1; else BIND=0.0.0.0; PROXY=0; fi
+mkdir -p "$ROOT/etc/systemd/system"
+cat >"$ROOT/etc/systemd/system/$NAME.service" <<UNIT
+[Unit]
+Description=OFF CAFE menu
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=$RUN_USER
+Group=$RUN_USER
+WorkingDirectory=/opt/$NAME/current
+ExecStart=/opt/$NAME/node/bin/node /opt/$NAME/current/server.mjs
+Environment=PORT=$PORT HOST=$BIND DATA_DIR=/var/lib/$NAME SITE_DIR=/opt/$NAME/current/site TRUST_PROXY=$PROXY QUIET=1
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/$NAME
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+sys systemctl daemon-reload
+sys systemctl enable "$NAME" >/dev/null 2>&1
+sys systemctl restart "$NAME"
+if [ "$NO_SYSTEM" != 1 ]; then
+  for _ in $(seq 1 30); do
+    curl -fsS --max-time 2 "http://127.0.0.1:$PORT/api/info" >/dev/null 2>&1 && break
+    sleep 0.5
+  done
+  curl -fsS --max-time 3 "http://127.0.0.1:$PORT/api/info" >/dev/null 2>&1 || {
+    journalctl -u "$NAME" -n 30 --no-pager || true
+    die "The menu did not start. The lines above say why."
+  }
+fi
+
+# Older copies of the site: keep the last three.
+ls -1d "$APP"/releases/* 2>/dev/null | sort | head -n -3 | while read -r old; do rm -rf "$old"; done
+
+# ---------------------------------------------------------------- the web front
+if [ "$FRONT" = caddy ]; then
+  say "Setting up HTTPS"
+  if ! command -v caddy >/dev/null && [ "$NO_SYSTEM" != 1 ]; then
+    apt-get update -qq </dev/null
+    apt-get install -y -qq caddy </dev/null
+  fi
+  mkdir -p "$ROOT/etc/caddy"
+  CF="$ROOT/etc/caddy/Caddyfile"
+  if [ -f "$CF" ] && ! grep -q "# $NAME" "$CF"; then cp "$CF" "$CF.before-$NAME"; fi
+  {
+    printf '# %s: written by the menu installer. Change the address with:  %s domain <name>\n' "$NAME" "$NAME"
+    if [ -n "$DOMAIN" ]; then
+      printf '%s {\n\tencode zstd gzip\n\treverse_proxy 127.0.0.1:%s\n}\n\n' "$(printf '%s' "$DOMAIN" | sed 's/ /, /g')" "$PORT"
+    fi
+    # By its number the server answers too, without HTTPS.
+    printf ':80 {\n\tencode zstd gzip\n\treverse_proxy 127.0.0.1:%s\n}\n' "$PORT"
+  } >"$CF"
+  if [ "$NO_SYSTEM" != 1 ]; then
+    caddy validate --config "$CF" --adapter caddyfile >/dev/null 2>&1 || die "The web front's settings were refused. See: caddy validate --config $CF --adapter caddyfile"
+    systemctl enable caddy >/dev/null 2>&1 || true
+    systemctl reload caddy 2>/dev/null || systemctl restart caddy
+    if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then
+      ufw allow 80/tcp >/dev/null
+      ufw allow 443/tcp >/dev/null
+    fi
+  fi
+else
+  warn "Ports 80/443 are already used by another program on this server, so nothing there was changed."
+  if [ "$NO_SYSTEM" != 1 ] && command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then ufw allow "$PORT/tcp" >/dev/null; fi
+fi
+
+# ---------------------------------------------------------------- a short command for later
+mkdir -p "$ROOT/usr/local/bin"
+cat >"$ROOT/usr/local/bin/$NAME" <<TOOL
+#!/usr/bin/env bash
+# The menu on this server:  $NAME status | key | new-key | logs | update | domain <name> | backup
+set -euo pipefail
+case "\${1:-status}" in
+  status) systemctl --no-pager --lines=0 status $NAME || true; echo; echo "Address(es): \$(cat /opt/$NAME/domains 2>/dev/null)"; curl -fsS http://127.0.0.1:$PORT/api/info && echo ;;
+  key) cat /var/lib/$NAME/OWNER-KEY.txt ;;
+  new-key) systemctl stop $NAME; runuser -u $RUN_USER -- env DATA_DIR=/var/lib/$NAME /opt/$NAME/node/bin/node /opt/$NAME/current/server.mjs --new-key; systemctl start $NAME ;;
+  logs) journalctl -u $NAME -n 100 -f ;;
+  update) curl -fsSL "$INSTALLER" | bash ;;
+  domain) [ -n "\${2:-}" ] || { echo "usage: $NAME domain menu.example.com"; exit 1; }; shift; curl -fsSL "$INSTALLER" | DOMAIN="\$*" bash ;;
+  backup) f="/root/$NAME-backup-\$(date +%Y%m%d-%H%M%S).tar.gz"; systemctl stop $NAME; tar -czf "\$f" -C /var/lib/$NAME .; systemctl start $NAME; echo "Saved \$f" ;;
+  *) sed -n 2p "\$0" ;;
+esac
+TOOL
+chmod 700 "$ROOT/usr/local/bin/$NAME"
+
+# ---------------------------------------------------------------- done
+KEY="$(sed -n 's/^ *\([A-Z0-9]\{4\}\(-[A-Z0-9]\{4\}\)\{4\}\) *$/\1/p' "$DATA/OWNER-KEY.txt" 2>/dev/null | head -1 || true)"
+echo
+echo "=============================================================="
+echo " The menu is running."
+echo
+if [ "$FRONT" = caddy ]; then
+  for d in $DOMAIN; do echo "   Link:        https://$d/"; done
+  [ -n "$IP" ] && echo "   By number:   http://$IP/"
+else
+  [ -n "$IP" ] && echo "   Link:        http://$IP:$PORT/"
+fi
+echo "   Admin:       add  #admin  to the link   (lock code 1234, change it in Settings)"
+[ -n "$KEY" ] && echo "   Owner key:   $KEY"
+echo
+echo "   Later:  $NAME status | key | logs | update | domain <name> | backup"
+echo "=============================================================="
