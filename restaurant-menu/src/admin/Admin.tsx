@@ -5,7 +5,7 @@ import { useA, useLang } from '../lib/i18n';
 import { session } from '../lib/db';
 import { useAI } from '../lib/ai';
 import { errCode, publicSite } from '../lib/claude';
-import { getPin, pinIsDefault } from '../lib/pin';
+import { getPin, markStaffDevice, pinIsDefault } from '../lib/pin';
 import { checkKey, ownerKey } from '../lib/server';
 import { Confirm, Toast } from '../components/ui';
 import { Monogram } from '../components/art';
@@ -133,6 +133,7 @@ export default function Admin() {
       <PinGate
         onOk={() => {
           session.set('admin', true);
+          markStaffDevice();
           setOk(true);
         }}
       />

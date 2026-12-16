@@ -1,7 +1,9 @@
+import { useRef } from 'react';
 import { Facebook, Globe, Instagram, Lock, MapPin, Music2, Phone, Ghost, Sparkles, Star, type LucideIcon } from 'lucide-react';
 import type { Lang, Settings } from '../types';
 import { useData } from '../lib/store';
 import { publicSite } from '../lib/claude';
+import { staffDevice } from '../lib/pin';
 import { useLang } from '../lib/i18n';
 import { useCart } from '../lib/cart';
 import { openState } from '../lib/format';
@@ -111,8 +113,9 @@ function Lights() {
 
 export function Welcome({ onStart }: { onStart: () => void }) {
   const { data, mode, role } = useData();
-  // The staff entrance: the owner alone inside Claude; out of sight on a public site, where the owner adds #admin to the link.
-  const staffDoor = mode === 'cloud' ? role === 'owner' : !publicSite();
+  // The staff entrance: the owner alone inside Claude. On a public site guests do not see it; a device
+  // that has opened the panel before does (the first time: #admin after the link, or five taps on the © line).
+  const staffDoor = mode === 'cloud' ? role === 'owner' : !publicSite() || staffDevice();
   const { t, tl, lang, setLang } = useLang();
   const { linkTable } = useCart();
   const s = data.settings;
@@ -206,11 +209,22 @@ export function Welcome({ onStart }: { onStart: () => void }) {
 
 export function Footer() {
   const { data, mode, role } = useData();
-  // The staff entrance: the owner alone inside Claude; out of sight on a public site, where the owner adds #admin to the link.
-  const staffDoor = mode === 'cloud' ? role === 'owner' : !publicSite();
+  // The staff entrance: the owner alone inside Claude. On a public site guests do not see it; a device
+  // that has opened the panel before does (the first time: #admin after the link, or five taps on the © line).
+  const staffDoor = mode === 'cloud' ? role === 'owner' : !publicSite() || staffDevice();
   const { t, tl } = useLang();
   const s = data.settings;
   const links = socials(s);
+  // Five quick taps on the © line open the panel: the owner's way in on a device that has no lock yet.
+  const taps = useRef<number[]>([]);
+  const staffTap = () => {
+    const now = Date.now();
+    taps.current = [...taps.current.filter((at) => now - at < 3000), now];
+    if (taps.current.length >= 5) {
+      taps.current = [];
+      location.hash = '#admin';
+    }
+  };
   return (
     <footer className="relative isolate mt-16 overflow-hidden bg-brand text-brand-ink">
       <ArchPattern className="-z-10 opacity-[.06]" />
@@ -260,7 +274,7 @@ export function Footer() {
       </div>
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-3 px-4 py-4 text-[13px] opacity-75 sm:px-6">
-          <span>
+          <span onClick={staffTap}>
             © {new Date().getFullYear()} {tl(s.name)}
           </span>
           {staffDoor && (

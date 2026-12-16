@@ -65,6 +65,7 @@ export function buildPageHtml(data: MenuData, doc: Document = document): string 
 <meta name="claude:search" content="${esc(SEARCH_TEXT)}" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="${esc(s.brandColor)}" />
+<meta name="color-scheme" content="only light" />
 <link rel="icon" href="${icon}" type="image/svg+xml" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

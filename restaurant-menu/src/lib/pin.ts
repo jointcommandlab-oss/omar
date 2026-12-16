@@ -23,6 +23,23 @@ export function setPin(pin: string): boolean {
   }
 }
 
+const STAFF = 'offcafe.staff';
+/** This device has opened the admin panel before, so it is one of the owner's: it gets the staff entrance. */
+export function staffDevice(): boolean {
+  try {
+    return localStorage.getItem(STAFF) === '1';
+  } catch {
+    return false;
+  }
+}
+export function markStaffDevice() {
+  try {
+    localStorage.setItem(STAFF, '1');
+  } catch {
+    /* storage blocked: the owner adds #admin to the link each time */
+  }
+}
+
 export function pinIsDefault(legacy?: string) {
   return getPin(legacy) === DEFAULT_PIN;
 }
