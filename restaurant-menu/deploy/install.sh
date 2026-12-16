@@ -49,7 +49,7 @@ fi
 say "Downloading the menu"
 curl -fsSL --retry 3 "$SOURCE" -o "$TMP/src.tgz"
 mkdir "$TMP/src"
-tar -xzf "$TMP/src.tgz" -C "$TMP/src" --strip-components=2 --wildcards \
+tar -xzf "$TMP/src.tgz" -C "$TMP/src" --no-same-owner --strip-components=2 --wildcards \
   "*/$SUB/public/*" "*/$SUB/deploy/site-bundle/*" "*/$SUB/server/server.mjs"
 [ -f "$TMP/src/deploy/site-bundle/index.html" ] || die "The download is incomplete (no site)."
 [ -f "$TMP/src/server/server.mjs" ] || die "The download is incomplete (no server)."
@@ -80,7 +80,7 @@ if ! node_ok; then
   (cd "$TMP" && grep " $FILE\$" SHASUMS256.txt | sha256sum -c - >/dev/null) || die "The Node.js download is damaged."
   rm -rf "$APP/node.new"
   mkdir -p "$APP/node.new"
-  tar -xJf "$TMP/$FILE" -C "$APP/node.new" --strip-components=1
+  tar -xJf "$TMP/$FILE" -C "$APP/node.new" --no-same-owner --strip-components=1
   rm -rf "$APP/node"
   mv "$APP/node.new" "$APP/node"
   note "$("$APP/node/bin/node" --version)"
