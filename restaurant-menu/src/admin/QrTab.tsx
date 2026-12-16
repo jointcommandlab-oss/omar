@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { CheckCircle2, Download, FileDown, Loader2, LockKeyhole, Printer } from 'lucide-react';
 import { useData } from '../lib/store';
 import { useA } from '../lib/i18n';
-import { use, type ShareState, type UiCap } from '../lib/claude';
+import { publicSite, use, type ShareState, type UiCap } from '../lib/claude';
 import { cardPng, qrPath, sheetPdf, type QrCard } from '../lib/qr';
 import { saveFile } from '../lib/save';
 import { Card, Field, inputCls, NumberInput } from './fields';
@@ -19,14 +19,7 @@ function Qr({ text }: { text: string }) {
 }
 
 /** The address this page is served at, when that is a site of the owner's own. */
-function hostedBase() {
-  try {
-    if (/^https?:$/.test(location.protocol) && !/claude|localhost|127\.0\.0\.1/.test(location.hostname)) return `${location.origin}${location.pathname}`;
-  } catch {
-    /* sandboxed preview */
-  }
-  return '';
-}
+const hostedBase = () => (publicSite() ? `${location.origin}${location.pathname}` : '');
 
 /** The link of this menu on Claude, known when the page is built for it (.env.artifact). */
 const CLAUDE_LINK = String(import.meta.env.VITE_MENU_URL ?? '');

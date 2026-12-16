@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Camera, Check, ImagePlus, Loader2, Sparkles, Wand2, X } from 'lucide-react';
 import { useData } from '../lib/store';
 import { useA, useLang } from '../lib/i18n';
@@ -8,7 +8,7 @@ import { resizeToBlob } from '../lib/image';
 import { price, tx, uid } from '../lib/format';
 import { ALLERGENS } from '../lib/icons';
 import { Confirm } from '../components/ui';
-import { Card, inputCls, NumberInput } from './fields';
+import { Card, inputCls, NumberInput, Toggle } from './fields';
 
 type Review = { kind: 'import' | 'polish'; items: Proposal[]; newCategories: NewCategory[]; newMenus: NewMenu[]; unreadable: string[] };
 
@@ -17,7 +17,7 @@ const shrink = (f: File) => resizeToBlob(f, 2000, 0.85);
 
 export default function AiTab() {
   const { data, update } = useData();
-  const { sample, images, disable } = useAI();
+  const { sample, images, disable, askLimits } = useAI();
   const a = useA();
   const { lang, tl } = useLang();
   const file = useRef<HTMLInputElement>(null);
@@ -30,6 +30,7 @@ export default function AiTab() {
   const [replaceAll, setReplaceAll] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const ctl = useRef<AbortController | null>(null);
+  useEffect(() => askLimits(), [askLimits]);
 
   if (!sample) {
     return (
@@ -243,6 +244,30 @@ export default function AiTab() {
     <div className="grid gap-5 lg:grid-cols-2">
       {done && <p className="anim-rise rounded-2xl bg-brand-soft px-4 py-3 text-[15px] font-medium text-brand lg:col-span-2" role="status">{done}</p>}
       {err && <p className="rounded-2xl bg-[#fbe9e7] px-4 py-3 text-[15px] text-[#8c2b1f] lg:col-span-2" role="alert">{err}</p>}
+
+      <div className="lg:col-span-2">
+        <Card title={a('مساعد الزبائن', 'The guests’ assistant')}>
+          <p className="text-[15px] leading-relaxed text-muted">
+            {a(
+              'المساعد الذكي يعمل عند كل زبون يفتح المنيو، بدون حساب وبدون أي خدمة خارجية: يجيب من أصنافك وأسعارك مباشرة.',
+              'The assistant works for every guest who opens the menu, with no account and no outside service: it answers from your own dishes and prices.',
+            )}
+          </p>
+          <Toggle
+            label={a('استخدم ذكاء Claude حيث يتوفر', 'Let Claude answer where it can')}
+            hint={a(
+              'مغلق: الجميع يستخدم المساعد المدمج. مفتوح: من فتح المنيو وهو مسجّل الدخول في Claude (مثل آيباد المطعم) يجيبه Claude بدل المساعد المدمج.',
+              'Off: everyone gets the built-in assistant. On: a guest who is signed in to Claude (the café’s iPad, say) is answered by Claude instead.',
+            )}
+            checked={!!data.settings.claudeAssistant}
+            onChange={(v) =>
+              update((d) => {
+                d.settings.claudeAssistant = v;
+              }, 'settings.claudeAssistant')
+            }
+          />
+        </Card>
+      </div>
 
       <Card title={a('أضف المنيو من الصور', 'Add your menu from photos')}>
         <p className="text-[15px] leading-relaxed text-muted">

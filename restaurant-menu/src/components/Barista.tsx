@@ -4,6 +4,7 @@ import type { Item } from '../types';
 import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
 import { AI_GONE, aiErrorText, baristaRules, splitReply, useAI } from '../lib/ai';
+import { freshMemory, guideReply } from '../lib/guide';
 import { errCode } from '../lib/claude';
 import { price } from '../lib/format';
 import { CloseButton, Photo, Sheet } from './ui';
@@ -19,7 +20,11 @@ const STARTERS = {
   en: ['Suggest a breakfast', 'Something cold and refreshing', 'A sweet treat with coffee', 'Vegetarian dishes', "What's most popular?"],
 };
 
-/** The AI barista: suggests dishes from the menu and adds them to the order. */
+/**
+ * The guests' assistant: suggests dishes from the menu and adds them to the order. It answers
+ * from the menu inside the page (lib/guide), so it works for every guest with no account.
+ * Where the owner allows it and the guest is signed in to Claude, Claude answers instead.
+ */
 export default function Barista({
   onClose,
   onOpen,
@@ -34,6 +39,8 @@ export default function Barista({
   const { data } = useData();
   const { lang, t } = useLang();
   const { sample, disable } = useAI();
+  const claude = sample && data.settings.claudeAssistant ? sample : null;
+  const memory = useRef(freshMemory());
   const [turns, setTurns] = useState<Turn[]>([]);
   const [live, setLive] = useState<string | null>(null);
   const [text, setText] = useState('');
@@ -49,18 +56,37 @@ export default function Barista({
 
   const send = async (msg: string) => {
     const q = msg.trim();
-    if (!q || !sample || live !== null) return;
+    if (!q || live !== null) return;
     const history = [...turns.filter((x) => !x.error), { role: 'user' as const, content: q }].slice(-10);
     setTurns((ts) => [...ts, { role: 'user', content: q }]);
     setText('');
     setLive('');
     const c = new AbortController();
     ctl.current = c;
+    if (!claude) {
+      // The built-in guide answers at once; it is shown after a short pause, word by word, so it reads as a reply.
+      const reply = guideReply(q, memory.current, data, lang);
+      memory.current = reply.memory;
+      const parts = reply.text.split(/(\s+)/);
+      let shown = '';
+      await new Promise((r) => setTimeout(r, 420));
+      for (let k = 0; k < parts.length && !c.signal.aborted; k++) {
+        shown += parts[k];
+        if (k % 2 === 0) {
+          setLive(shown);
+          await new Promise((r) => setTimeout(r, 22));
+        }
+      }
+      setTurns((ts) => [...ts, { role: 'assistant', content: reply.text }]);
+      setLive(null);
+      ctl.current = null;
+      return;
+    }
     try {
       const rules = baristaRules(data, lang);
       // Standing instructions lead as a user turn; the guest's own turns follow.
       const input = [{ role: 'user' as const, content: rules }, ...history];
-      const { text: answer } = await sample(input, { modelTier: 'quick', cache: false, signal: c.signal, onText: ({ text: tx }) => setLive(tx) });
+      const { text: answer } = await claude(input, { modelTier: 'quick', cache: false, signal: c.signal, onText: ({ text: tx }) => setLive(tx) });
       setTurns((ts) => [...ts, { role: 'assistant', content: answer }]);
     } catch (e) {
       const code = errCode(e);
@@ -89,13 +115,13 @@ export default function Barista({
   const bubbles = live !== null ? [...turns, { role: 'assistant' as const, content: live }] : turns;
 
   return (
-    <Sheet onClose={onClose} label={ar ? 'المساعد الذكي' : 'AI assistant'}>
+    <Sheet onClose={onClose} label={ar ? 'المساعد الذكي' : 'Smart assistant'}>
       <div className="flex items-center gap-3 border-b border-line bg-brand px-5 py-4 text-brand-ink">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15">
           <Sparkles size={20} />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-[22px] leading-tight">{ar ? 'مساعد أوف الذكي' : 'Your AI barista'}</h2>
+          <h2 className="font-display text-[22px] leading-tight">{ar ? 'مساعد أوف الذكي' : claude ? 'Your AI barista' : 'Your menu assistant'}</h2>
           <p className="text-[13px] opacity-80">{ar ? 'اسألني وأقترح عليك من منيونا' : 'Ask me, I’ll suggest from our menu'}</p>
         </div>
         <CloseButton onClick={onClose} />
@@ -175,7 +201,13 @@ export default function Barista({
           )}
         </div>
         <p className="py-2 text-center text-[12px] text-muted">
-          {ar ? 'اقتراحات بالذكاء الاصطناعي وقد تخطئ أحياناً. لأي حساسية غذائية، تأكّد من الموظف.' : 'AI suggestions can be wrong. For any food allergy, please check with our staff.'}
+          {claude
+            ? ar
+              ? 'اقتراحات بالذكاء الاصطناعي وقد تخطئ أحياناً. لأي حساسية غذائية، تأكّد من الموظف.'
+              : 'AI suggestions can be wrong. For any food allergy, please confirm with our staff.'
+            : ar
+              ? 'اقتراحات من منيونا. لأي حساسية غذائية، تأكّد من الموظف.'
+              : 'Suggestions from our menu. For any food allergy, please confirm with our staff.'}
         </p>
       </form>
       <span className="sr-only">{t('close')}</span>

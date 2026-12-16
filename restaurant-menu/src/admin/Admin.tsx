@@ -4,7 +4,7 @@ import { useData } from '../lib/store';
 import { useA, useLang } from '../lib/i18n';
 import { session } from '../lib/db';
 import { useAI } from '../lib/ai';
-import { errCode } from '../lib/claude';
+import { errCode, publicSite } from '../lib/claude';
 import { getPin, pinIsDefault } from '../lib/pin';
 import { Confirm, Toast } from '../components/ui';
 import { Monogram } from '../components/art';
@@ -83,7 +83,7 @@ function PinGate({ onOk }: { onOk: () => void }) {
         )}
       </div>
       <BackLink />
-      {pinIsDefault(data.settings.adminPin) && <p className="mt-4 text-[13px] text-muted">{a('الرمز الافتراضي: 1234 — غيّره من الإعدادات.', 'Default PIN: 1234 — change it in Settings.')}</p>}
+      {pinIsDefault(data.settings.adminPin) && !publicSite() && <p className="mt-4 text-[13px] text-muted">{a('الرمز الافتراضي: 1234 — غيّره من الإعدادات.', 'Default PIN: 1234 — change it in Settings.')}</p>}
     </Screen>
   );
 }

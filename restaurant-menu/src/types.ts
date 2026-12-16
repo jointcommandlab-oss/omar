@@ -121,6 +121,11 @@ export interface Settings {
   showWelcome: boolean;
   /** Minutes without a touch before the iPad clears the order and returns to the welcome screen. 0 = never. */
   idleMinutes: number;
+  /**
+   * The guests' assistant answers from the menu inside the page, for everyone. On: where the
+   * guest is signed in to Claude (the café's own iPad, say), Claude answers instead.
+   */
+  claudeAssistant?: boolean;
   /** Public link of the menu (the one in the QR codes). Empty = this page's own address. */
   publicUrl: string;
   /** Old builds kept the PIN in the menu. It now lives on each device only. */

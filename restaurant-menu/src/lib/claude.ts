@@ -72,6 +72,21 @@ const rt = (): Runtime | null => {
 /** True when the page runs as a Claude artifact. */
 export const inClaude = () => rt() !== null;
 
+/**
+ * True on a site of the owner's own that guests reach from the internet: not Claude, and not
+ * a computer on the café's own network. There the page keeps the staff entrance out of sight.
+ */
+export function publicSite(): boolean {
+  if (inClaude()) return false;
+  try {
+    if (!/^https?:$/.test(location.protocol)) return false;
+    const h = location.hostname;
+    return !(h === 'localhost' || h === '[::1]' || h.endsWith('.local') || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h));
+  } catch {
+    return false;
+  }
+}
+
 /** Resolve a capability; null when absent or on any failure. Never throws. */
 export async function use<T>(name: 'db' | 'assets' | 'user' | 'artifact' | 'sample' | 'downloads' | 'ui'): Promise<T | null> {
   const r = rt();

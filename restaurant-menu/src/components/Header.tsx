@@ -12,7 +12,7 @@ interface Props {
   onOrder: () => void;
   onSearch: () => void;
   onHome: () => void;
-  /** Opens the AI barista; absent when AI is not available. */
+  /** Opens the guests' assistant. */
   onAsk?: () => void;
   below?: ReactNode;
 }
@@ -66,10 +66,11 @@ const Header = forwardRef<HTMLElement, Props>(function Header({ activeMenuId, on
           <button
             type="button"
             onClick={onAsk}
+            aria-label={lang === 'ar' ? 'اسأل المساعد' : 'Ask the assistant'}
             className="flex h-11 shrink-0 items-center gap-2 rounded-full border border-brand-line bg-brand-soft px-3 text-[15px] font-medium text-brand sm:px-4"
           >
             <Sparkles size={18} />
-            <span className="hidden md:inline">{lang === 'ar' ? 'اسأل المساعد' : 'Ask AI'}</span>
+            <span className="hidden md:inline">{lang === 'ar' ? 'اسأل المساعد' : 'Ask the assistant'}</span>
           </button>
         )}
         <button

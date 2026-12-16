@@ -3,7 +3,6 @@ import type { Item } from '../types';
 import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
 import { useCart } from '../lib/cart';
-import { useAI } from '../lib/ai';
 import { session } from '../lib/db';
 import { money, totals } from '../lib/format';
 import Header from './Header';
@@ -65,7 +64,6 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
   const [idle, setIdle] = useState(false);
   /** Open AI chat; the string is a first question to send ('' = none). */
   const [ask, setAsk] = useState<string | null>(null);
-  const { sample } = useAI();
   const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => session.set('started', started), [started]);
@@ -138,7 +136,8 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
 
   const sum = totals(cart.lines, data);
   const overlay = !!(openItem || orderOpen || waiter || search || ask !== null);
-  const onAsk = sample ? () => setAsk('') : undefined;
+  // The assistant answers from the menu inside the page, so every guest has it.
+  const onAsk = () => setAsk('');
 
   if (!started) {
     return (
@@ -225,7 +224,7 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
           key={openItem.id}
           item={data.items.find((i) => i.id === openItem.id) ?? openItem}
           onAsk={
-            sample && ask === null
+            ask === null
               ? (q) => {
                   setOpenItem(null);
                   setAsk(q);

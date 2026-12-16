@@ -1,6 +1,8 @@
 // AI features, through the Claude artifact's `sample` capability. Each call runs
 // on the viewer's own Claude account. Where it is not available (a normal web
-// host, a guest who is not signed in) every AI control stays hidden.
+// host, a guest who is not signed in) the owner's AI tools stay hidden. The guests'
+// assistant does not depend on it: it answers from the menu in the page (lib/guide),
+// and uses Claude only where the owner has switched that on.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AllergenId, BadgeId, Item, L, Lang, MenuData } from '../types';
 import { errCode, use, type SampleFn } from './claude';
@@ -14,9 +16,11 @@ interface AICtx {
   images: boolean;
   /** Hide AI for the rest of the visit (consent declined, AI off for the account). */
   disable: () => void;
+  /** Find out whether photos can be sent (sets `images`). */
+  askLimits: () => void;
 }
 
-const Ctx = createContext<AICtx>({ sample: null, images: false, disable: () => {} });
+const Ctx = createContext<AICtx>({ sample: null, images: false, disable: () => {}, askLimits: () => {} });
 
 export function AIProvider({ children }: { children: ReactNode }) {
   const [sample, setSample] = useState<SampleFn | null>(null);
@@ -27,19 +31,20 @@ export function AIProvider({ children }: { children: ReactNode }) {
       const s = await use<SampleFn>('sample');
       if (!alive || !s) return;
       setSample(() => s);
-      try {
-        const lim = await s.limits();
-        if (alive) setImages(!!lim?.images);
-      } catch {
-        /* no images */
-      }
     })();
     return () => {
       alive = false;
     };
   }, []);
   const disable = useCallback(() => setSample(null), []);
-  const value = useMemo(() => ({ sample, images, disable }), [sample, images, disable]);
+  // Asked only where the owner's tools need it, so a guest's visit never calls Claude.
+  const askLimits = useCallback(() => {
+    sample
+      ?.limits()
+      .then((lim) => setImages(!!lim?.images))
+      .catch(() => undefined);
+  }, [sample]);
+  const value = useMemo(() => ({ sample, images, disable, askLimits }), [sample, images, disable, askLimits]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

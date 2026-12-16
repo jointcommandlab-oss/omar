@@ -133,7 +133,7 @@ export default function ItemSheet({ item, onClose, onAdded, onAsk }: { item: Ite
               className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-brand-soft px-4 text-[14px] font-medium text-brand"
             >
               <Sparkles size={15} />
-              {lang === 'ar' ? 'اسأل المساعد: وش يناسب معه؟' : 'Ask AI: what goes with it?'}
+              {lang === 'ar' ? 'اسأل المساعد: وش يناسب معه؟' : 'Ask the assistant: what goes with it?'}
             </button>
           )}
 

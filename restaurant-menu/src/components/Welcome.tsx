@@ -1,8 +1,8 @@
 import { Facebook, Globe, Instagram, Lock, MapPin, Music2, Phone, Ghost, Sparkles, Star, type LucideIcon } from 'lucide-react';
 import type { Lang, Settings } from '../types';
 import { useData } from '../lib/store';
+import { publicSite } from '../lib/claude';
 import { useLang } from '../lib/i18n';
-import { useAI } from '../lib/ai';
 import { useCart } from '../lib/cart';
 import { openState } from '../lib/format';
 import { ArchPattern, CupArt, Monogram, Wordmark } from './art';
@@ -110,9 +110,10 @@ function Lights() {
 }
 
 export function Welcome({ onStart }: { onStart: () => void }) {
-  const { data } = useData();
+  const { data, mode, role } = useData();
+  // The staff entrance: the owner alone inside Claude; out of sight on a public site, where the owner adds #admin to the link.
+  const staffDoor = mode === 'cloud' ? role === 'owner' : !publicSite();
   const { t, tl, lang, setLang } = useLang();
-  const { sample } = useAI();
   const { linkTable } = useCart();
   const s = data.settings;
   const greeting = tl(s.greeting);
@@ -181,12 +182,10 @@ export function Welcome({ onStart }: { onStart: () => void }) {
               </button>
             ))}
           </div>
-          {sample && (
-            <p className="mt-2 flex items-center justify-center gap-2 text-[14px] opacity-80">
-              <Sparkles size={15} />
-              {lang === 'ar' ? 'جديد: مساعد ذكي يقترح عليك من المنيو' : 'New: an AI barista to help you choose'}
-            </p>
-          )}
+          <p className="mt-2 flex items-center justify-center gap-2 text-[14px] opacity-80">
+            <Sparkles size={15} />
+            {lang === 'ar' ? 'مساعد ذكي يقترح عليك من المنيو' : 'A smart assistant helps you choose'}
+          </p>
         </div>
       </div>
       <div className="safe-b relative flex items-center justify-center gap-3 px-6">
@@ -195,16 +194,20 @@ export function Welcome({ onStart }: { onStart: () => void }) {
             <Icon size={19} />
           </a>
         ))}
-        <a href="#admin" aria-label={t('staff')} className="grid h-11 w-11 place-items-center rounded-full opacity-35">
-          <Lock size={16} />
-        </a>
+        {staffDoor && (
+          <a href="#admin" aria-label={t('staff')} className="grid h-11 w-11 place-items-center rounded-full opacity-35">
+            <Lock size={16} />
+          </a>
+        )}
       </div>
     </div>
   );
 }
 
 export function Footer() {
-  const { data } = useData();
+  const { data, mode, role } = useData();
+  // The staff entrance: the owner alone inside Claude; out of sight on a public site, where the owner adds #admin to the link.
+  const staffDoor = mode === 'cloud' ? role === 'owner' : !publicSite();
   const { t, tl } = useLang();
   const s = data.settings;
   const links = socials(s);
@@ -260,10 +263,12 @@ export function Footer() {
           <span>
             © {new Date().getFullYear()} {tl(s.name)}
           </span>
-          <a href="#admin" className="flex items-center gap-1.5 py-2">
-            <Lock size={13} />
-            {t('staff')}
-          </a>
+          {staffDoor && (
+            <a href="#admin" className="flex items-center gap-1.5 py-2">
+              <Lock size={13} />
+              {t('staff')}
+            </a>
+          )}
         </div>
       </div>
     </footer>

@@ -80,7 +80,7 @@ export function MenuHome({ menu, onCategory, onFull, onOpen, onQuickAdd, onOrder
               {onAsk && (
                 <button type="button" onClick={onAsk} className="mt-6 inline-flex h-12 items-center gap-2 rounded-full bg-page px-5 text-[16px] font-semibold text-brand shadow-pop transition active:scale-[.98]">
                   <Sparkles size={18} />
-                  {lang === 'ar' ? 'محتار؟ اسأل مساعدنا الذكي' : 'Not sure? Ask our AI barista'}
+                  {lang === 'ar' ? 'محتار؟ اسأل مساعدنا الذكي' : 'Not sure? Ask our assistant'}
                 </button>
               )}
             </div>
