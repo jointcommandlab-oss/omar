@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ReceiptText } from 'lucide-react';
 import type { Item } from '../types';
 import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
 import { useCart } from '../lib/cart';
+import { useTable } from '../lib/table';
 import { session } from '../lib/db';
-import { money, totals } from '../lib/format';
+import { money, price, totals } from '../lib/format';
 import Header from './Header';
 import ItemSheet from './ItemSheet';
 import OrderDrawer from './OrderDrawer';
 import WaiterView from './WaiterView';
+import TableSheet from './TableSheet';
 import Search from './Search';
 import Barista from './Barista';
 import { Welcome } from './Welcome';
@@ -41,17 +44,35 @@ function IdlePrompt({ onStay, onReset }: { onStay: () => void; onReset: () => vo
   );
 }
 
-export default function Guest({ fullMenu }: { fullMenu: boolean }) {
+/** `bill`: the link asks for the table's bill ('open'), or the guest is back from the payment page ('paid'). */
+export default function Guest({ fullMenu, bill: billAsked = null }: { fullMenu: boolean; bill?: 'open' | 'paid' | null }) {
   const { data } = useData();
   const { t, lang, setLang } = useLang();
   const cart = useCart();
+  const seat = useTable();
   const s = data.settings;
   const menus = data.menus.filter((m) => !m.hidden);
 
-  const [started, setStarted] = useState(() => !s.showWelcome || fullMenu || session.get('started', false));
+  const [started, setStarted] = useState(() => !s.showWelcome || fullMenu || !!billAsked || session.get('started', false));
   useEffect(() => {
     if (fullMenu) setStarted(true);
   }, [fullMenu]);
+  /** The table's orders and bill: opened by the guest, after sending an order, or back from paying. */
+  const [bill, setBill] = useState<'open' | 'sent' | 'paid' | null>(billAsked);
+  useEffect(() => {
+    if (!billAsked) return;
+    setStarted(true);
+    setBill(billAsked);
+    // The address goes back to the menu's own, so reloading or sharing it does not replay this.
+    history.replaceState(null, '', location.pathname + location.search);
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  }, [billAsked]);
+  // The server knows which table the code belongs to, even when the link no longer says.
+  const seatNo = seat.state?.table;
+  const { linkTable, table: cartTable, setTable } = cart;
+  useEffect(() => {
+    if (seatNo && !linkTable && cartTable !== String(seatNo)) setTable(String(seatNo));
+  }, [seatNo, linkTable, cartTable, setTable]);
   const [menuId, setMenuId] = useState(() => session.get('menu', menus[0]?.id ?? ''));
   const menu = menus.find((m) => m.id === menuId) ?? menus[0];
   const [target, setTarget] = useState<string | null>(null);
@@ -107,6 +128,7 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
     setOrderOpen(false);
     setWaiter(false);
     setSearch(false);
+    setBill(null);
     setAsk(null);
     setLang(s.defaultLang);
     if (s.showWelcome) setStarted(false);
@@ -135,14 +157,18 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
   }, [s.idleMinutes]);
 
   const sum = totals(cart.lines, data);
-  const overlay = !!(openItem || orderOpen || waiter || search || ask !== null);
+  const overlay = !!(openItem || orderOpen || waiter || search || bill || ask !== null);
+  const due = seat.state?.due ?? 0;
+  const hasOrders = (seat.state?.orders.length ?? 0) > 0;
+  const billSheet = bill && <TableSheet onClose={() => setBill(null)} justPaid={bill === 'paid'} justSent={bill === 'sent'} />;
   // The assistant answers from the menu inside the page, so every guest has it.
   const onAsk = () => setAsk('');
 
   if (!started) {
     return (
       <>
-        <Welcome onStart={() => setStarted(true)} />
+        <Welcome onStart={() => setStarted(true)} due={due > 0 ? price(due / 100, s, lang) : ''} onBill={() => setBill('open')} />
+        {billSheet}
         {idle && <IdlePrompt onStay={() => setIdle(false)} onReset={reset} />}
       </>
     );
@@ -188,17 +214,32 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
 
       </div>
 
-      {s.orderMode === 'order' && cart.count > 0 && !overlay && (
-        <div className="safe-b pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4">
-          <button
-            type="button"
-            onClick={() => setOrderOpen(true)}
-            className="anim-rise pointer-events-auto flex h-14 items-center gap-4 rounded-full bg-brand pe-2 ps-6 text-[16px] font-medium text-brand-ink shadow-pop"
-          >
-            {t('viewOrder')}
-            <span className="tabular-nums opacity-90">{money(sum.total, s, lang)}</span>
-            <span className="grid h-10 min-w-10 place-items-center rounded-full bg-white px-2 text-ink tabular-nums">{cart.count}</span>
-          </button>
+      {!overlay && ((s.orderMode === 'order' && cart.count > 0) || hasOrders) && (
+        <div className="safe-b pointer-events-none fixed inset-x-0 bottom-0 z-30 flex items-center justify-center gap-2 px-3">
+          {hasOrders && (
+            <button
+              type="button"
+              onClick={() => setBill('open')}
+              data-testid="bill-pill"
+              aria-label={due > 0 ? `${t('tableBill')} ${price(due / 100, s, lang)}` : t('yourOrders')}
+              className="anim-rise pointer-events-auto flex h-14 items-center gap-2 rounded-full border border-line bg-white px-5 text-[15px] font-medium text-ink shadow-pop"
+            >
+              <ReceiptText size={19} className="shrink-0 text-brand" />
+              {cart.count === 0 && <span>{due > 0 ? t('tableBill') : t('yourOrders')}</span>}
+              {due > 0 && <span className="tabular-nums text-brand">{price(due / 100, s, lang)}</span>}
+            </button>
+          )}
+          {s.orderMode === 'order' && cart.count > 0 && (
+            <button
+              type="button"
+              onClick={() => setOrderOpen(true)}
+              className="anim-rise pointer-events-auto flex h-14 items-center gap-3 rounded-full bg-brand pe-2 ps-5 text-[16px] font-medium text-brand-ink shadow-pop"
+            >
+              {t('viewOrder')}
+              <span className="tabular-nums opacity-90">{money(sum.total, s, lang)}</span>
+              <span className="grid h-10 min-w-10 place-items-center rounded-full bg-white px-2 text-ink tabular-nums">{cart.count}</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -244,8 +285,13 @@ export default function Guest({ fullMenu }: { fullMenu: boolean }) {
           onShowWaiter={() => {
             setWaiter(true);
           }}
+          onSent={() => {
+            setOrderOpen(false);
+            setBill('sent');
+          }}
         />
       )}
+      {billSheet}
       {waiter && (
         <WaiterView
           onBack={() => setWaiter(false)}

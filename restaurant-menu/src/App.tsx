@@ -2,12 +2,14 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { DataProvider, useData } from './lib/store';
 import { LangProvider } from './lib/i18n';
 import { CartProvider } from './lib/cart';
+import { TableProvider } from './lib/table';
 import { AIProvider } from './lib/ai';
 import { palette } from './lib/themes';
 import Guest from './components/Guest';
 import { CupArt } from './components/art';
 
 const Admin = lazy(() => import('./admin/Admin'));
+const Cashier = lazy(() => import('./cashier/Cashier'));
 
 function useHash() {
   const read = () => location.hash.replace(/^#\/?/, '');
@@ -54,8 +56,12 @@ function Shell() {
         <Suspense fallback={<Loading />}>
           <Admin />
         </Suspense>
+      ) : hash === 'cashier' ? (
+        <Suspense fallback={<Loading />}>
+          <Cashier />
+        </Suspense>
       ) : (
-        <Guest fullMenu={hash === 'menu'} />
+        <Guest fullMenu={hash === 'menu'} bill={/^paid(-|$)/.test(hash) ? 'paid' : /^bill(-|$)/.test(hash) ? 'open' : null} />
       )}
     </>
   );
@@ -66,9 +72,11 @@ export default function App() {
     <DataProvider>
       <LangProvider>
         <CartProvider>
-          <AIProvider>
-            <Shell />
-          </AIProvider>
+          <TableProvider>
+            <AIProvider>
+              <Shell />
+            </AIProvider>
+          </TableProvider>
         </CartProvider>
       </LangProvider>
     </DataProvider>

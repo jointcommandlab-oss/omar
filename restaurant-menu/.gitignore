@@ -4,3 +4,4 @@ dist
 *.tsbuildinfo
 dist-artifact
 release
+test-results

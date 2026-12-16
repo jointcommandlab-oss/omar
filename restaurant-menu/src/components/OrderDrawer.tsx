@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, Armchair, MessageCircle, ShoppingBag, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Armchair, Loader2, MessageCircle, Send, ShoppingBag, UtensilsCrossed } from 'lucide-react';
 import type { CartLine, Lang, MenuData } from '../types';
 import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
 import { useCart } from '../lib/cart';
+import { useTable } from '../lib/table';
 import { chosenOptions, money, totals, tx, unitPrice } from '../lib/format';
 import { CloseButton, Confirm, Photo, Stepper, useOverlay } from './ui';
 
@@ -40,21 +41,56 @@ export function orderMessage(data: MenuData, lines: CartLine[], table: string, n
 
 export const waLink = (number: string, text: string) => `https://wa.me/${number.replace(/[^\d]/g, '')}?text=${encodeURIComponent(text)}`;
 
+/** Why the cashier did not take an order, in the guest's words. {x} is the dish or choice it is about. */
+const SEND_ERRORS: Record<string, [string, string]> = {
+  ordering_off: ['الطلب من الطاولة متوقف الآن. اطلب من النادل من فضلك.', 'Ordering from the table is off right now. Please ask your waiter.'],
+  no_menu: ['الطلب من الطاولة متوقف الآن. اطلب من النادل من فضلك.', 'Ordering from the table is off right now. Please ask your waiter.'],
+  no_table: ['رمز هذه الطاولة لم يعد صالحاً. امسح رمز QR الموجود على الطاولة من جديد.', 'This table’s code is no longer valid. Scan the QR code on the table again.'],
+  sold_out: ['نفد قبل قليل: {x}. احذفه من الطلب ثم أرسله.', 'Just sold out: {x}. Remove it from the order, then send it.'],
+  unavailable: ['لم يعد في المنيو: {x}. احذفه من الطلب ثم أرسله.', 'No longer on the menu: {x}. Remove it from the order, then send it.'],
+  bad_choice: ['تغيّرت خيارات أحد الأصناف. احذفه وأضفه من جديد.', 'The choices of one dish have changed. Remove it and add it again.'],
+  slow_down: ['طلبات كثيرة في وقت قصير. انتظر قليلاً أو اطلب من النادل.', 'Too many orders in a short time. Wait a moment, or ask your waiter.'],
+  offline: ['لا يوجد اتصال. تحقق من الإنترنت وجرّب مرة أخرى.', 'No connection. Check the internet and try again.'],
+};
+
 interface Props {
   onClose: () => void;
   onShowWaiter: () => void;
+  /** The order reached the cashier. */
+  onSent: () => void;
 }
 
-export default function OrderDrawer({ onClose, onShowWaiter }: Props) {
+export default function OrderDrawer({ onClose, onShowWaiter, onSent }: Props) {
   const { data } = useData();
   const { t, tl, lang } = useLang();
   const cart = useCart();
+  const seat = useTable();
   const s = data.settings;
   const sum = totals(cart.lines, data);
   const [ask, setAsk] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendErr, setSendErr] = useState('');
   useOverlay(onClose);
   const Back = lang === 'ar' ? ArrowRight : ArrowLeft;
-  const tableLocked = !!(cart.linkTable || s.table);
+  // On the owner's server, a table's link sends the order to the cashier; the server names the table.
+  const canSend = !!seat.state?.ordering;
+  const tableNo = seat.state ? String(seat.state.table) : cart.table;
+  const tableLocked = !!(cart.linkTable || s.table || seat.state);
+
+  const sendNow = async () => {
+    if (sending) return;
+    setSending(true);
+    setSendErr('');
+    const r = await seat.send(cart.lines, cart.note);
+    setSending(false);
+    if (r.ok) {
+      cart.clear();
+      return onSent();
+    }
+    const m = SEND_ERRORS[r.error] ?? ['تعذّر إرسال الطلب. جرّب مرة أخرى أو اطلب من النادل.', 'The order could not be sent. Try again, or ask your waiter.'];
+    const what = data.items.find((i) => i.id === r.detail)?.name ?? data.modifierGroups.flatMap((g) => g.options).find((o) => o.id === r.detail)?.name;
+    setSendErr((lang === 'ar' ? m[0] : m[1]).replace('{x}', what ? tl(what) : lang === 'ar' ? 'أحد الأصناف' : 'one of the dishes'));
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={t('yourOrder')}>
@@ -64,7 +100,7 @@ export default function OrderDrawer({ onClose, onShowWaiter }: Props) {
           <span className="flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1.5 text-[14px] text-brand">
             <UtensilsCrossed size={15} />
             {t('dineIn')}
-            {cart.table && ` · ${t('table')} ${cart.table}`}
+            {tableNo && ` · ${t('table')} ${tableNo}`}
           </span>
           <CloseButton onClick={onClose} className="bg-[#f1f0eb] shadow-none" />
         </div>
@@ -72,10 +108,10 @@ export default function OrderDrawer({ onClose, onShowWaiter }: Props) {
         <div className="flex-1 overflow-y-auto overscroll-contain px-5">
           <div className="flex items-center justify-between gap-3 py-5">
             <h2 className="font-display text-[30px] leading-none">{t('yourOrder')}</h2>
-            {cart.table && (
+            {tableNo && (
               <span className="flex items-center gap-1.5 rounded-full bg-brand px-3 py-1.5 text-[14px] font-medium text-brand-ink">
                 <Armchair size={15} />
-                {t('table')} {cart.table}
+                {t('table')} {tableNo}
               </span>
             )}
           </div>
@@ -169,12 +205,34 @@ export default function OrderDrawer({ onClose, onShowWaiter }: Props) {
               </dl>
 
               <div className="space-y-3 pb-6">
-                <button type="button" onClick={onShowWaiter} className="h-14 w-full rounded-full bg-brand text-[17px] font-medium text-brand-ink">
-                  {t('showWaiter')}
-                </button>
-                {s.whatsapp.trim() && (
+                {canSend ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={sendNow}
+                      disabled={sending}
+                      data-testid="send-order"
+                      className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-brand text-[17px] font-medium text-brand-ink disabled:opacity-60"
+                    >
+                      {sending ? <Loader2 size={20} className="animate-spin" /> : <Send size={19} className="rtl:-scale-x-100" />}
+                      {t('sendOrder')}
+                    </button>
+                    {sendErr ? (
+                      <p role="alert" className="rounded-2xl bg-[#fde7e4] px-4 py-3 text-center text-[14px] leading-relaxed text-[#8c1d18]">
+                        {sendErr}
+                      </p>
+                    ) : (
+                      <p className="text-center text-[13px] leading-relaxed text-muted">{t('sendOrderHint')}</p>
+                    )}
+                  </>
+                ) : (
+                  <button type="button" onClick={onShowWaiter} className="h-14 w-full rounded-full bg-brand text-[17px] font-medium text-brand-ink">
+                    {t('showWaiter')}
+                  </button>
+                )}
+                {!canSend && s.whatsapp.trim() && (
                   <a
-                    href={waLink(s.whatsapp, orderMessage(data, cart.lines, cart.table, cart.note))}
+                    href={waLink(s.whatsapp, orderMessage(data, cart.lines, tableNo, cart.note))}
                     target="_blank"
                     rel="noreferrer"
                     className="flex h-14 w-full items-center justify-center gap-2 rounded-full bg-[#1f9d55] text-[17px] font-medium text-white"

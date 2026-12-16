@@ -23,9 +23,12 @@ const Ctx = createContext<CartCtx | null>(null);
 const lineKey = (l: Omit<CartLine, 'key'>) =>
   [l.itemId, Object.keys(l.choices).sort().map((g) => `${g}:${[...l.choices[g]].sort().join('+')}`).join('|'), l.note.trim()].join('#');
 
-/** Table number from the QR link: #table-12 (works everywhere) or ?table=12 (normal web hosts). */
+/**
+ * Table number from the QR link: #table-12 (works everywhere), #table-12-k4m2xq (with the
+ * table's code, on the owner's server) or ?table=12 (normal web hosts).
+ */
 export function tableFromLink(hash = location.hash, search = location.search): string {
-  const h = /^#?(?:table|t)-([A-Za-z0-9]{1,12})$/.exec(hash);
+  const h = /^#?(?:table|t)-([A-Za-z0-9]{1,12})(?:-[a-z0-9]{4,16})?$/.exec(hash);
   if (h) return h[1];
   try {
     const q = new URLSearchParams(search).get('table') || new URLSearchParams(search).get('t');

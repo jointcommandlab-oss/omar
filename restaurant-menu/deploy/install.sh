@@ -50,7 +50,7 @@ say "Downloading the menu"
 curl -fsSL --retry 3 "$SOURCE" -o "$TMP/src.tgz"
 mkdir "$TMP/src"
 tar -xzf "$TMP/src.tgz" -C "$TMP/src" --no-same-owner --strip-components=2 --wildcards \
-  "*/$SUB/public/*" "*/$SUB/deploy/site-bundle/*" "*/$SUB/server/server.mjs"
+  "*/$SUB/public/*" "*/$SUB/deploy/site-bundle/*" "*/$SUB/server/*.mjs"
 [ -f "$TMP/src/deploy/site-bundle/index.html" ] || die "The download is incomplete (no site)."
 [ -f "$TMP/src/server/server.mjs" ] || die "The download is incomplete (no server)."
 
@@ -58,7 +58,10 @@ REL="$APP/releases/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$REL/site"
 cp -a "$TMP/src/public/." "$REL/site/"
 cp -a "$TMP/src/deploy/site-bundle/." "$REL/site/"
-cp "$TMP/src/server/server.mjs" "$REL/server.mjs"
+# The server and the parts it is made of (not their tests).
+for f in "$TMP"/src/server/*.mjs; do
+  case "$f" in *.test.mjs) ;; *) cp "$f" "$REL/" ;; esac
+done
 note "$(find "$REL/site" -type f | wc -l) files, $(du -sh "$REL/site" | cut -f1)"
 
 # ---------------------------------------------------------------- Node.js, kept beside the app
@@ -215,12 +218,17 @@ fi
 mkdir -p "$ROOT/usr/local/bin"
 cat >"$ROOT/usr/local/bin/$NAME" <<TOOL
 #!/usr/bin/env bash
-# The menu on this server:  $NAME status | key | new-key | logs | update | domain <name> | backup
+# The menu on this server:  $NAME status | key | new-key | cashier-code | new-cashier-code | pay | pay-off | logs | update | domain <name> | backup
 set -euo pipefail
+srv() { runuser -u $RUN_USER -- env DATA_DIR=/var/lib/$NAME /opt/$NAME/node/bin/node /opt/$NAME/current/server.mjs "\$@"; }
 case "\${1:-status}" in
   status) systemctl --no-pager --lines=0 status $NAME || true; echo; echo "Address(es): \$(cat /opt/$NAME/domains 2>/dev/null)"; curl -fsS http://127.0.0.1:$PORT/api/info && echo ;;
-  key) cat /var/lib/$NAME/OWNER-KEY.txt ;;
-  new-key) systemctl stop $NAME; runuser -u $RUN_USER -- env DATA_DIR=/var/lib/$NAME /opt/$NAME/node/bin/node /opt/$NAME/current/server.mjs --new-key; systemctl start $NAME ;;
+  key) cat /var/lib/$NAME/OWNER-KEY.txt; echo; cat /var/lib/$NAME/CASHIER-CODE.txt 2>/dev/null || true ;;
+  new-key) systemctl stop $NAME; srv --new-key; systemctl start $NAME ;;
+  cashier-code) cat /var/lib/$NAME/CASHIER-CODE.txt ;;
+  new-cashier-code) systemctl stop $NAME; srv --new-cashier-code; systemctl start $NAME ;;
+  pay) srv --pay-setup && systemctl restart $NAME ;;
+  pay-off) srv --pay-off; systemctl restart $NAME ;;
   logs) journalctl -u $NAME -n 100 -f ;;
   update) curl -fsSL "$INSTALLER" | bash ;;
   domain) [ -n "\${2:-}" ] || { echo "usage: $NAME domain menu.example.com"; exit 1; }; shift; curl -fsSL "$INSTALLER" | DOMAIN="\$*" bash ;;
@@ -232,6 +240,7 @@ chmod 700 "$ROOT/usr/local/bin/$NAME"
 
 # ---------------------------------------------------------------- done
 KEY="$(sed -n 's/^ *\([A-Z0-9]\{4\}\(-[A-Z0-9]\{4\}\)\{3,4\}\) *$/\1/p' "$DATA/OWNER-KEY.txt" 2>/dev/null | head -1 || true)"
+CODE="$(sed -n 's/^ *\([0-9]\{4\}-[0-9]\{4\}\) *$/\1/p' "$DATA/CASHIER-CODE.txt" 2>/dev/null | head -1 || true)"
 echo
 echo "=============================================================="
 echo " The menu is running."
@@ -244,6 +253,8 @@ else
 fi
 echo "   Admin:       add  #admin  to the link   (lock code 1234, change it in Settings)"
 [ -n "$KEY" ] && echo "   Owner key:   $KEY"
+echo "   Cashier:     add  #cashier  to the link   (the screen at the till: orders from the tables)"
+[ -n "$CODE" ] && echo "   Cashier code: $CODE"
 echo
-echo "   Later:  $NAME status | key | logs | update | domain <name> | backup"
+echo "   Later:  $NAME status | key | cashier-code | pay | logs | update | domain <name> | backup"
 echo "=============================================================="

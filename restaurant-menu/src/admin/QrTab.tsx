@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 // QR codes are drawn here, in the page: nothing is sent to an outside service.
-import { CheckCircle2, Download, FileDown, Loader2, LockKeyhole, Printer } from 'lucide-react';
+import { CheckCircle2, Download, FileDown, Loader2, LockKeyhole, Printer, RefreshCw, Send, Store } from 'lucide-react';
 import { useData } from '../lib/store';
 import { useA } from '../lib/i18n';
 import { publicSite, use, type ShareState, type UiCap } from '../lib/claude';
 import { cardPng, qrPath, sheetPdf, type QrCard } from '../lib/qr';
 import { saveFile } from '../lib/save';
+import { ownerKey, renewTableCode, tableCodes, type TableCode } from '../lib/server';
+import { Confirm } from '../components/ui';
 import { Card, Field, inputCls, NumberInput } from './fields';
 
 function Qr({ text }: { text: string }) {
@@ -49,11 +51,12 @@ function useShareState(on: boolean) {
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'menu';
 
 export default function QrTab() {
-  const { data, update, mode } = useData();
+  const { data, update, mode, server, serverSync, unpublished, published } = useData();
   const a = useA();
   const cloud = __CLOUD__ && mode === 'cloud';
   const share = useShareState(cloud);
-  const base = data.settings.publicUrl || (cloud ? CLAUDE_LINK : hostedBase());
+  // Served by the menu's own server: the address this page was opened at is the one guests use.
+  const base = data.settings.publicUrl || (cloud ? CLAUDE_LINK : server ? `${location.origin}${location.pathname}` : hostedBase());
   const setBase = (v: string) =>
     update((d) => {
       d.settings.publicUrl = v.trim();
@@ -64,18 +67,45 @@ export default function QrTab() {
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
 
+  const f = Math.max(1, from ?? 1);
+  const t = Math.min(f + 199, Math.max(f, to ?? f));
+
+  // On the owner's server every table has a code of its own in its link: it is what lets a
+  // guest at that table send the order to the cashier and pay the bill.
+  const ordering = server && serverSync;
+  const [codes, setCodes] = useState<Map<number, string> | null>(null);
+  const [codesErr, setCodesErr] = useState(false);
+  const [renew, setRenew] = useState<number | null>(null);
+  const keep = (list: TableCode[]) => setCodes(new Map(list.map((x) => [x.n, x.code])));
+  const upTo = Math.min(300, t);
+  useEffect(() => {
+    if (!ordering) return;
+    let on = true;
+    const id = window.setTimeout(() => {
+      tableCodes(ownerKey.get(), upTo)
+        .then((list) => on && (keep(list), setCodesErr(false)))
+        .catch(() => on && setCodesErr(true));
+    }, 350);
+    return () => {
+      on = false;
+      window.clearTimeout(id);
+    };
+  }, [ordering, upTo]);
+
   const url = (table?: number) => {
     const b = base.trim();
     if (!b) return '';
     const u = (/^https?:\/\//.test(b) ? b : `https://${b}`).replace(/#.*$/, '');
     // #table-7 survives every host, Claude's links included.
-    return table ? `${u}#table-${table}` : u;
+    const code = table ? codes?.get(table) : undefined;
+    return table ? `${u}#table-${table}${code ? `-${code}` : ''}` : u;
   };
   const tables: (number | undefined)[] = [];
   if (general) tables.push(undefined);
-  const f = Math.max(1, from ?? 1);
-  const t = Math.min(f + 199, Math.max(f, to ?? f));
   if (from !== undefined && to !== undefined) for (let i = f; i <= t; i++) tables.push(i);
+  /** The codes are still on their way: a card printed now would not be able to order. */
+  const waitingCodes = ordering && !codes && !codesErr;
+  const live = !!published && !unpublished;
 
   const theme = { brand: data.settings.brandColor, page: data.settings.pageColor };
   const cardOf = (n?: number): QrCard => ({ url: url(n), nameAr: data.settings.name.ar || data.settings.name.en, nameEn: data.settings.name.en || data.settings.name.ar, table: n });
@@ -149,10 +179,15 @@ export default function QrTab() {
                   'هذا رابط المنيو على Claude. كل طاولة لها رمز يفتح المنيو ورقم الطاولة مكتوب في الطلب تلقائياً، ومعها رمز عام بدون طاولة.',
                   'This is the menu’s link on Claude. Each table gets a code that opens the menu with its table number already set, plus a general code without a table.',
                 )
-              : a(
-                  'بعد نشر المنيو على موقعك، اكتب رابطه هنا. كل طاولة تحصل على رمز يفتح المنيو ورقم الطاولة مكتوب في الطلب تلقائياً.',
-                  'Once the menu is online, enter its address here. Each table gets a code that opens the menu with its table number already set.',
-                )}
+              : server
+                ? a(
+                    'هذا رابط المنيو على سيرفرك، مكتوب تلقائياً (غيّره إذا ربطت اسم نطاق). كل طاولة تحصل على رمز يفتح المنيو ورقم الطاولة مكتوب في الطلب تلقائياً.',
+                    'This is the menu’s address on your server, filled in for you (change it once you point a domain at it). Each table gets a code that opens the menu with its table number already set.',
+                  )
+                : a(
+                    'بعد نشر المنيو على موقعك، اكتب رابطه هنا. كل طاولة تحصل على رمز يفتح المنيو ورقم الطاولة مكتوب في الطلب تلقائياً.',
+                    'Once the menu is online, enter its address here. Each table gets a code that opens the menu with its table number already set.',
+                  )}
           </p>
           <Field
             label={a('رابط المنيو', 'Menu address')}
@@ -175,7 +210,7 @@ export default function QrTab() {
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              disabled={!base.trim() || !tables.length || busy !== ''}
+              disabled={!base.trim() || !tables.length || busy !== '' || waitingCodes}
               onClick={savePdf}
               className="flex h-12 items-center gap-2 rounded-full bg-brand px-5 text-brand-ink disabled:opacity-40"
             >
@@ -185,7 +220,7 @@ export default function QrTab() {
             {!cloud && (
               <button
                 type="button"
-                disabled={!base.trim()}
+                disabled={!base.trim() || waitingCodes}
                 onClick={() => {
                   try {
                     window.print();
@@ -200,6 +235,24 @@ export default function QrTab() {
               </button>
             )}
           </div>
+          {ordering && (
+            <div data-testid="table-ordering" className={`flex items-start gap-3 rounded-2xl px-4 py-3 text-[14px] leading-relaxed ${codesErr || !live ? 'bg-[#fff3cd] text-[#7a5a00]' : 'bg-[#e6f4ea] text-[#17603a]'}`}>
+              <Send size={18} className="mt-0.5 shrink-0 rtl:-scale-x-100" />
+              <p>
+                {codesErr
+                  ? a('تعذّر جلب رموز الطاولات من السيرفر. تحقق من الاتصال ثم أعد فتح هذه الصفحة.', 'The tables’ codes could not be fetched from the server. Check the connection, then open this page again.')
+                  : !live
+                    ? a(
+                        'رموز الطاولات جاهزة، لكن الطلب من الطاولات يعمل بعد الضغط على «نشر»: الأسعار تؤخذ من المنيو المنشور.',
+                        'The tables’ codes are ready, but ordering from tables works once you press Publish: prices are taken from the published menu.',
+                      )
+                    : a(
+                        'رمز كل طاولة يرسل طلبها إلى شاشة الكاشير ويفتح فاتورتها للدفع. اطبع هذه الرموز بدل القديمة: الرموز المطبوعة سابقاً تفتح المنيو فقط.',
+                        'Each table’s code sends its order to the cashier screen and opens its bill for payment. Print these instead of the old ones: codes printed before only open the menu.',
+                      )}
+              </p>
+            </div>
+          )}
           <p className="text-[13px] text-muted">
             {a(
               'ملف الطباعة: أربع بطاقات في كل صفحة A4 مع خطوط القص. أو نزّل كل رمز كصورة من الزر تحته.',
@@ -212,12 +265,43 @@ export default function QrTab() {
             </p>
           )}
         </Card>
+
+        {server && (
+          <Card title={a('شاشة الكاشير', 'Cashier screen')}>
+            <p className="text-[15px] leading-relaxed text-muted">
+              {a(
+                'افتح هذا الرابط على آيباد الكاشير واكتب رمز الكاشير مرة واحدة. كل طلب يؤكده زبون من طاولته يظهر هناك فوراً مع جرس تنبيه، ومنها تُقبل الطلبات وتُغلق الفواتير.',
+                'Open this link on the iPad at the till and enter the cashier code once. Every order a guest confirms at their table appears there at once with a bell; orders are accepted and bills closed from it.',
+              )}
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <code dir="ltr" data-testid="cashier-link" className="min-w-0 flex-1 basis-[220px] truncate rounded-xl bg-page px-3 py-3 text-[14px]">
+                {(url() || `${location.origin}${location.pathname}`).replace(/#.*$/, '')}#cashier
+              </code>
+              <a href="#cashier" className="flex h-12 items-center gap-2 rounded-full bg-ink px-5 text-white">
+                <Store size={18} />
+                {a('فتح شاشة الكاشير', 'Open the cashier screen')}
+              </a>
+            </div>
+            <p className="text-[13px] text-muted">
+              {a('رمز الكاشير محفوظ على السيرفر ويظهر بالأمر:', 'The cashier code is kept on the server; this command shows it:')}{' '}
+              <code dir="ltr" className="rounded bg-page px-1.5 py-0.5 text-[12px] text-ink">
+                offcafe-menu cashier-code
+              </code>
+            </p>
+          </Card>
+        )}
       </div>
 
-      {base.trim() ? (
+      {base.trim() && waitingCodes ? (
+        <p className="no-print flex items-center justify-center gap-2 py-10 text-muted">
+          <Loader2 size={18} className="animate-spin" />
+          {a('جارٍ تجهيز رموز الطاولات…', 'Preparing the tables’ codes…')}
+        </p>
+      ) : base.trim() ? (
         <div className="print-sheet grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {tables.map((n) => (
-            <div key={n ?? 'all'} className="qr-card rounded-3xl border border-line bg-white p-5 text-center shadow-card">
+            <div key={n ?? 'all'} data-testid="qr-card" data-url={url(n)} className="qr-card rounded-3xl border border-line bg-white p-5 text-center shadow-card">
               <p className="font-display text-[20px] leading-tight text-brand">{data.settings.name.ar || data.settings.name.en}</p>
               <div className="mx-auto mt-3 max-w-[180px]">
                 <Qr text={url(n)} />
@@ -234,6 +318,12 @@ export default function QrTab() {
                 {busy.endsWith(`${n ? `table-${n}` : 'menu'}.png`) ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
                 {a('صورة', 'Picture')}
               </button>
+              {n !== undefined && codes?.has(n) && (
+                <button type="button" onClick={() => setRenew(n)} className="no-print mx-auto mt-1 flex h-9 items-center gap-1.5 px-3 text-[12px] text-muted">
+                  <RefreshCw size={12} />
+                  {a('رمز جديد لهذه الطاولة', 'New code for this table')}
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -241,6 +331,20 @@ export default function QrTab() {
         <p className="no-print rounded-2xl bg-[#fff3cd] px-4 py-3 text-[15px] text-[#7a5a00]">
           {a('اكتب رابط المنيو أعلاه لتظهر الرموز.', 'Enter the menu address above to see the codes.')}
         </p>
+      )}
+      {renew !== null && (
+        <Confirm
+          text={`${a('رمز جديد لطاولة', 'A new code for table')} ${renew}${a('؟ الرمز المطبوع الآن على هذه الطاولة يتوقف عن إرسال الطلبات، وتحتاج لطباعة الجديد.', '? The code printed on that table now stops sending orders, and the new one has to be printed.')}`}
+          yes={a('رمز جديد', 'New code')}
+          onNo={() => setRenew(null)}
+          onYes={() => {
+            const n = renew;
+            setRenew(null);
+            renewTableCode(ownerKey.get(), n)
+              .then(keep)
+              .catch(() => setCodesErr(true));
+          }}
+        />
       )}
     </div>
   );

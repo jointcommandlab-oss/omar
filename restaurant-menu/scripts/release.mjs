@@ -9,7 +9,8 @@ const out = path.join('release', NAME);
 rmSync('release', { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 cpSync('dist', path.join(out, 'site'), { recursive: true });
-copyFileSync('server/server.mjs', path.join(out, 'server.mjs'));
+// The server and the parts it is made of (not their tests).
+for (const f of readdirSync('server')) if (f.endsWith('.mjs') && !f.endsWith('.test.mjs')) copyFileSync(path.join('server', f), path.join(out, f));
 for (const f of ['Dockerfile', '.dockerignore', 'docker-compose.yml', 'Caddyfile', 'nginx.conf.example', 'menu.service', 'README.md']) copyFileSync(path.join('deploy', f), path.join(out, f));
 
 // The built page and scripts alone, kept in the repository: the server installer joins them

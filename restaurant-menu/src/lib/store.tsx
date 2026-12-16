@@ -5,7 +5,7 @@ import { idbGet, idbSet, session } from './db';
 import { errCode, inClaude, use, type ArtifactCap, type Assets, type Db, type DocSnap, type UserCap } from './claude';
 import { buildPageHtml, hasInlinePhotos, publicCopy, readBaked } from './page';
 import { dataUrlToBlob } from './image';
-import { getDraft, ownerKey, putDraft, putMenu, serverInfo, uploadPhoto } from './server';
+import { getDraft, hasPublished, ownerKey, putDraft, putMenu, serverInfo, uploadPhoto } from './server';
 
 export type SaveState = 'saved' | 'saving' | 'error' | 'memory' | 'connecting' | 'offline' | 'readonly' | 'tooBig';
 export type Source = 'local' | 'published' | 'sample' | 'cloud' | 'baked';
@@ -421,6 +421,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return pushing.current;
   }, [uploadInline]);
 
+  const publishNow = useRef<() => Promise<void>>(async () => undefined);
   /** After the key is known: take the server's working copy if it is newer, else send this device's. */
   const syncServer = useCallback(async () => {
     const key = ownerKey.get();
@@ -444,6 +445,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
         pushedAt.current = remote?.updatedAt ?? 0;
         await pushDraft();
       }
+      // Tables' orders are priced from the published menu. A server that has none yet gets the
+      // menu as it stands, unless the owner has edits of their own waiting to be published.
+      if (latest.current.updatedAt <= MENU_STAMP && (await hasPublished()) === false) await publishNow.current().catch(() => undefined);
     } catch (e) {
       if (errCode(e) === 'key_wrong') ownerKey.clear();
       syncOn.current = false;
@@ -622,6 +626,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setSavedAt(Date.now());
     }
   }, [uploadInline]);
+  publishNow.current = publishServer;
 
   const publish = useCallback(async () => {
     const artifact = caps.current.artifact;

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Facebook, Globe, Instagram, Lock, MapPin, Music2, Phone, Ghost, Sparkles, Star, type LucideIcon } from 'lucide-react';
+import { Facebook, Globe, Instagram, Lock, MapPin, Music2, Phone, Ghost, ReceiptText, Sparkles, Star, type LucideIcon } from 'lucide-react';
 import type { Lang, Settings } from '../types';
 import { useData } from '../lib/store';
 import { publicSite } from '../lib/claude';
@@ -111,7 +111,8 @@ function Lights() {
   );
 }
 
-export function Welcome({ onStart }: { onStart: () => void }) {
+/** `due`: what the guest's table still owes, as text; with it, paying the bill is one tap from here. */
+export function Welcome({ onStart, due = '', onBill }: { onStart: () => void; due?: string; onBill?: () => void }) {
   const { data, mode, role } = useData();
   // The staff entrance: the owner alone inside Claude. On a public site guests do not see it; a device
   // that has opened the panel before does (the first time: #admin after the link, or five taps on the © line).
@@ -168,6 +169,20 @@ export function Welcome({ onStart }: { onStart: () => void }) {
           )}
         </div>
         <div style={after(1)} className="anim-rise mt-8 flex w-full max-w-sm flex-col gap-3">
+          {due && onBill && (
+            <button
+              type="button"
+              onClick={onBill}
+              data-testid="welcome-pay"
+              className="flex h-16 items-center justify-between gap-3 rounded-full bg-[#1d1113] ps-6 pe-5 text-start text-white shadow-pop ring-1 ring-white/20 transition active:scale-[.98]"
+            >
+              <span className="flex items-center gap-2.5 text-[18px] font-semibold">
+                <ReceiptText size={20} />
+                {t('payBill')}
+              </span>
+              <span className="text-[18px] font-semibold tabular-nums">{due}</span>
+            </button>
+          )}
           <button type="button" onClick={onStart} className="cta-shine relative h-16 overflow-hidden rounded-full bg-page text-[19px] font-semibold text-brand shadow-pop transition active:scale-[.98]">
             {t('viewMenu')}
           </button>

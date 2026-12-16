@@ -1,0 +1,357 @@
+{
+ "schema": 1,
+ "updatedAt": 1797357600000,
+ "settings": {
+  "name": {
+   "ar": "أوف كافيه",
+   "en": "OFF CAFE"
+  },
+  "tagline": {
+   "ar": "قهوة مختصة، ريوق، برجر ومأكولات بحرية وحلا يُحضَّر يومياً",
+   "en": "Specialty coffee, breakfast, burgers, seafood and desserts made daily"
+  },
+  "greeting": {
+   "ar": "مرحبا، نوّرت أوف كافيه",
+   "en": "Welcome, you light up OFF CAFE"
+  },
+  "address": {
+   "ar": "",
+   "en": ""
+  },
+  "brandColor": "#6e1a2c",
+  "pageColor": "#f4ede3",
+  "currency": {
+   "ar": "د.إ",
+   "en": "AED"
+  },
+  "decimals": 2,
+  "serviceFeePct": 0,
+  "vatPct": 5,
+  "pricesIncludeVat": true,
+  "hours": [
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "00:00"
+   },
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "00:00"
+   },
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "00:00"
+   },
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "00:00"
+   },
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "00:00"
+   },
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "01:00"
+   },
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "01:00"
+   }
+  ],
+  "phone": "",
+  "whatsapp": "",
+  "instagram": "",
+  "facebook": "",
+  "tiktok": "",
+  "snapchat": "",
+  "website": "",
+  "mapsUrl": "",
+  "reviewUrl": "",
+  "goodToKnow": {
+   "ar": "جميع الأسعار بالدرهم الإماراتي وتشمل ضريبة القيمة المضافة 5%. إذا كانت لديك حساسية من أي طعام، أخبرنا قبل الطلب.",
+   "en": "All prices are in AED and include 5% VAT. If you have a food allergy, please tell us before you order."
+  },
+  "defaultLang": "ar",
+  "orderMode": "order",
+  "table": "",
+  "showWelcome": true,
+  "idleMinutes": 5,
+  "publicUrl": "",
+  "logo": "",
+  "cover": ""
+ },
+ "menus": [
+  {
+   "id": "m-breakfast",
+   "name": {
+    "ar": "الريوق",
+    "en": "Breakfast"
+   },
+   "description": {
+    "ar": "شنط الريوق، الكرواسون والأفوكادو توست",
+    "en": "Breakfast suitcases, croissants and avocado toast"
+   },
+   "categoryIds": [
+    "c-breakfast"
+   ]
+  },
+  {
+   "id": "m-food",
+   "name": {
+    "ar": "الأكل",
+    "en": "Food"
+   },
+   "description": {
+    "ar": "مقبلات، برجر، باستا ومأكولات بحرية",
+    "en": "Starters, burgers, pasta and seafood"
+   },
+   "categoryIds": [
+    "c-starters",
+    "c-burgers"
+   ]
+  }
+ ],
+ "categories": [
+  {
+   "id": "c-breakfast",
+   "name": {
+    "ar": "الريوق",
+    "en": "Breakfast"
+   },
+   "description": {
+    "ar": "بداية يومك على أصولها",
+    "en": "The right way to start the day"
+   },
+   "icon": "EggFried",
+   "image": ""
+  },
+  {
+   "id": "c-starters",
+   "name": {
+    "ar": "المقبلات",
+    "en": "Starters"
+   },
+   "description": {
+    "ar": "للمشاركة قبل الطبق الرئيسي",
+    "en": "To share before the main dish"
+   },
+   "icon": "Popcorn",
+   "image": ""
+  },
+  {
+   "id": "c-burgers",
+   "name": {
+    "ar": "البرجر",
+    "en": "Burgers"
+   },
+   "description": {
+    "ar": "لحم بقري ودجاج مقرمش في خبز طري",
+    "en": "Beef and crispy chicken in soft buns"
+   },
+   "icon": "Beef",
+   "image": ""
+  }
+ ],
+ "items": [
+  {
+   "id": "i-breakfast-platter",
+   "categoryId": "c-breakfast",
+   "name": {
+    "ar": "صحن الريوق المشكّل",
+    "en": "Mixed Breakfast Platter"
+   },
+   "description": {
+    "ar": "فول، شكشوكة، لبنة بالزعتر، بيض مسلوق، فلافل بالطحينة وزيتون، وفي الوسط فواكه طازجة",
+    "en": "Foul, shakshuka, labneh with za'atar, boiled eggs, falafel with tahini and olives, with fresh fruit in the centre"
+   },
+   "price": 65,
+   "image": "",
+   "thumb": "",
+   "allergens": [
+    "gluten",
+    "dairy",
+    "eggs",
+    "sesame"
+   ],
+   "badges": [],
+   "modifierGroupIds": [],
+   "featured": true,
+   "icon": "EggFried"
+  },
+  {
+   "id": "i-avocado-toast",
+   "categoryId": "c-breakfast",
+   "name": {
+    "ar": "أفوكادو توست بالبيض البوشيه",
+    "en": "Avocado Toast with Poached Eggs"
+   },
+   "description": {
+    "ar": "توست محمّص مع أفوكادو مهروس، بيض بوشيه، حب الرمان، سمسم أسود ونعناع طازج",
+    "en": "Toasted bread with smashed avocado, poached eggs, pomegranate seeds, black sesame and fresh mint"
+   },
+   "price": 30,
+   "image": "",
+   "thumb": "",
+   "allergens": [
+    "gluten",
+    "eggs",
+    "sesame"
+   ],
+   "badges": [
+    "vegetarian"
+   ],
+   "modifierGroupIds": [],
+   "featured": true,
+   "icon": "EggFried"
+  },
+  {
+   "id": "i-off-dynamite",
+   "categoryId": "c-starters",
+   "name": {
+    "ar": "ديناميت أوف الخاص",
+    "en": "OFF Signature Dynamite"
+   },
+   "description": {
+    "ar": "ديناميت أوف على طريقتنا فوق البطاطس المقلية، بالدجاج أو الروبيان حسب اختيارك",
+    "en": "Our signature dynamite served over fries, with chicken or shrimp as you prefer"
+   },
+   "price": 35,
+   "image": "",
+   "thumb": "",
+   "allergens": [
+    "eggs",
+    "gluten",
+    "sesame"
+   ],
+   "badges": [
+    "chef",
+    "spicy"
+   ],
+   "modifierGroupIds": [
+    "g-protein"
+   ],
+   "icon": "Drumstick"
+  },
+  {
+   "id": "i-burger-classic-beef",
+   "categoryId": "c-burgers",
+   "name": {
+    "ar": "برجر لحم كلاسيك",
+    "en": "Classic Beef Burger"
+   },
+   "description": {
+    "ar": "شريحة لحم بقري مشوية، جبن شيدر ذائب، خس وصوص أوف في خبز بريوش",
+    "en": "Grilled beef patty, melted cheddar, lettuce and OFF sauce in a brioche bun"
+   },
+   "price": 28,
+   "image": "",
+   "thumb": "",
+   "allergens": [
+    "gluten",
+    "dairy",
+    "eggs",
+    "sesame"
+   ],
+   "badges": [],
+   "modifierGroupIds": [
+    "g-burger-extras"
+   ],
+   "icon": "Beef"
+  }
+ ],
+ "modifierGroups": [
+  {
+   "id": "g-burger-extras",
+   "name": {
+    "ar": "إضافات",
+    "en": "Extras"
+   },
+   "min": 0,
+   "max": 0,
+   "options": [
+    {
+     "id": "o-cheese",
+     "name": {
+      "ar": "جبن إضافي",
+      "en": "Extra cheese"
+     },
+     "price": 2
+    },
+    {
+     "id": "o-jalapeno",
+     "name": {
+      "ar": "هالبينو",
+      "en": "Jalapeños"
+     },
+     "price": 2
+    },
+    {
+     "id": "o-mushroom",
+     "name": {
+      "ar": "مشروم",
+      "en": "Mushrooms"
+     },
+     "price": 2
+    },
+    {
+     "id": "o-onion-rings",
+     "name": {
+      "ar": "حلقات بصل",
+      "en": "Onion rings"
+     },
+     "price": 3
+    },
+    {
+     "id": "o-cheetos",
+     "name": {
+      "ar": "تشيتوس",
+      "en": "Cheetos crumble"
+     },
+     "price": 2
+    },
+    {
+     "id": "o-sauce",
+     "name": {
+      "ar": "صوص إضافي",
+      "en": "Extra sauce"
+     },
+     "price": 2
+    }
+   ]
+  },
+  {
+   "id": "g-protein",
+   "name": {
+    "ar": "اختر النوع",
+    "en": "Choose one"
+   },
+   "min": 1,
+   "max": 1,
+   "options": [
+    {
+     "id": "o-chicken",
+     "name": {
+      "ar": "دجاج",
+      "en": "Chicken"
+     },
+     "price": 0
+    },
+    {
+     "id": "o-shrimp",
+     "name": {
+      "ar": "روبيان",
+      "en": "Shrimp"
+     },
+     "price": 0
+    }
+   ]
+  }
+ ]
+}

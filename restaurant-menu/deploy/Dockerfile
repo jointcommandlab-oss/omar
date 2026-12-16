@@ -1,7 +1,7 @@
 # The menu and its server in one small image. No packages to install: plain Node.
 FROM node:22-alpine
 WORKDIR /app
-COPY server.mjs ./
+COPY *.mjs ./
 COPY site ./site
 # What the owner publishes is kept in /data, outside the image.
 RUN mkdir /data && chown node:node /data
