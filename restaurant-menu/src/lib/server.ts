@@ -4,6 +4,21 @@ import type { MenuData } from '../types';
 
 const KEY = 'offcafe.ownerKey';
 
+/** A key as the server reads it: Arabic or Persian digits become 0-9, only letters, digits and dashes stay. */
+export const cleanKey = (v: string) =>
+  v
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '');
+
+/** While typing: a key of digits is set in fours (1234-5678-…); one with letters is left as typed. */
+export function formatKey(v: string): string {
+  const c = cleanKey(v);
+  const digits = c.replace(/-/g, '');
+  return /^\d*$/.test(digits) ? (digits.match(/.{1,4}/g) ?? []).join('-') : c;
+}
+
 export const ownerKey = {
   get(): string {
     try {
@@ -14,7 +29,7 @@ export const ownerKey = {
   },
   set(v: string) {
     try {
-      localStorage.setItem(KEY, v.trim());
+      localStorage.setItem(KEY, cleanKey(v));
     } catch {
       /* storage blocked: the key is asked for again next time */
     }
@@ -52,7 +67,7 @@ export async function serverInfo(): Promise<boolean> {
 /** Ask the server whether a key is the owner's. */
 export async function checkKey(key: string): Promise<'ok' | ServerError> {
   try {
-    const res = await fetch('./api/login', { method: 'POST', headers: auth(key) });
+    const res = await fetch('./api/login', { method: 'POST', headers: auth(cleanKey(key)) });
     return res.ok ? 'ok' : codeOf(res.status);
   } catch {
     return 'server';

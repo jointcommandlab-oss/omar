@@ -6,7 +6,7 @@ import { session } from '../lib/db';
 import { useAI } from '../lib/ai';
 import { errCode, publicSite } from '../lib/claude';
 import { getPin, markStaffDevice, pinIsDefault } from '../lib/pin';
-import { checkKey, ownerKey } from '../lib/server';
+import { checkKey, formatKey, ownerKey } from '../lib/server';
 import { Confirm, Toast } from '../components/ui';
 import { Monogram } from '../components/art';
 import ItemsTab from './ItemsTab';
@@ -169,7 +169,7 @@ function OwnerKey({ wrong, publishing, onOk, onNo }: { wrong: boolean; publishin
     } else {
       setMsg(
         r === 'key_wrong'
-          ? a('المفتاح غير صحيح.', 'That key is not right.')
+          ? a('المفتاح غير صحيح. تأكد أنه المفتاح الحالي: إذا أُنشئ مفتاح جديد على السيرفر فالقديم يتوقف.', 'That key is not right. Make sure it is the current one: once a new key is made on the server, the old one stops working.')
           : r === 'rate_limited'
             ? a('محاولات كثيرة. انتظر ربع ساعة ثم جرّب.', 'Too many tries. Wait a quarter of an hour and try again.')
             : a('تعذّر الاتصال بالسيرفر. جرّب مرة أخرى.', 'The server could not be reached. Please try again.'),
@@ -189,19 +189,27 @@ function OwnerKey({ wrong, publishing, onOk, onNo }: { wrong: boolean; publishin
         <h2 className="text-[20px] font-semibold">{a('مفتاح المالك', 'Owner key')}</h2>
         <p className="mt-2 text-[14px] leading-relaxed text-muted">
           {a(
-            'حفظ التعديلات على السيرفر ونشرها للزبائن متاح لصاحب المطعم فقط. اكتب المفتاح الذي ظهر عند تشغيل السيرفر. يُطلب مرة واحدة على هذا الجهاز.',
-            'Saving changes on the server and publishing them to guests is for the owner only. Enter the key shown when the server was set up. It is asked for once on this device.',
+            'حفظ التعديلات على السيرفر ونشرها للزبائن متاح لصاحب المطعم فقط. اكتب مفتاح المالك؛ يُطلب مرة واحدة على هذا الجهاز.',
+            'Saving changes on the server and publishing them to guests is for the owner only. Enter the owner key; it is asked for once on this device.',
           )}
+        </p>
+        <p className="mt-2 text-[13px] leading-relaxed text-muted">
+          {a('لعرض المفتاح الحالي، اكتب على السيرفر:', 'To see the current key, type on the server:')}{' '}
+          <code dir="ltr" className="rounded bg-page px-1.5 py-0.5 font-mono text-[13px]">
+            offcafe-menu key
+          </code>
         </p>
         <input
           ref={input}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={(e) => setValue(formatKey(e.target.value))}
           dir="ltr"
+          inputMode="numeric"
           autoComplete="off"
+          autoCorrect="off"
           autoCapitalize="characters"
           spellCheck={false}
-          placeholder="XXXX-XXXX-XXXX-XXXX-XXXX"
+          placeholder="0000-0000-0000-0000"
           aria-label={a('مفتاح المالك', 'Owner key')}
           className="mt-4 h-12 w-full rounded-2xl border border-line bg-page px-4 text-center font-mono text-[16px] tracking-wider outline-none focus:border-brand"
         />

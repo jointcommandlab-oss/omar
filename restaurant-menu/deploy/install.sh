@@ -231,7 +231,7 @@ TOOL
 chmod 700 "$ROOT/usr/local/bin/$NAME"
 
 # ---------------------------------------------------------------- done
-KEY="$(sed -n 's/^ *\([A-Z0-9]\{4\}\(-[A-Z0-9]\{4\}\)\{4\}\) *$/\1/p' "$DATA/OWNER-KEY.txt" 2>/dev/null | head -1 || true)"
+KEY="$(sed -n 's/^ *\([A-Z0-9]\{4\}\(-[A-Z0-9]\{4\}\)\{3,4\}\) *$/\1/p' "$DATA/OWNER-KEY.txt" 2>/dev/null | head -1 || true)"
 echo
 echo "=============================================================="
 echo " The menu is running."

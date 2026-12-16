@@ -8,7 +8,7 @@
 // working copy, the menu guests see and its earlier versions, the owner key as a hash, a
 // list of uploaded photos) and uploads/ (the photos themselves).
 import { createServer } from 'node:http';
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import { promises as fs, existsSync, mkdirSync, writeFileSync, chmodSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,14 +92,20 @@ function storeMenu(kind, d) {
 
 // ---------------------------------------------------------------- the owner key
 
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O or 1/I, easy to read out
+// Sixteen digits in fours: nothing to mistake for something else (no S for 5, no O for 0),
+// and typed from a phone's number pad.
 function newKey() {
-  const bytes = randomBytes(20);
   let out = '';
-  for (let i = 0; i < 20; i++) out += ALPHABET[bytes[i] % ALPHABET.length] + (i % 4 === 3 && i < 19 ? '-' : '');
+  for (let i = 0; i < 16; i++) out += randomInt(10) + (i % 4 === 3 && i < 15 ? '-' : '');
   return out;
 }
-const tidy = (key) => String(key).toUpperCase().replace(/[^A-Z0-9]/g, '');
+/** A key as typed: Arabic or Persian digits count as digits; spaces, dashes and letter case do not matter. */
+const tidy = (key) =>
+  String(key)
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660))
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6f0))
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
 const hashKey = (key, salt) => scryptSync(tidy(key), salt, 32);
 
 function makeOwner() {
