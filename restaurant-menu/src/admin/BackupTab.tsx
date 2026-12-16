@@ -5,7 +5,7 @@ import { useA } from '../lib/i18n';
 import { sampleData } from '../data/sample';
 import { Confirm } from '../components/ui';
 import { Card } from './fields';
-import { errCode, use, type Downloads } from '../lib/claude';
+import { saveFile } from '../lib/save';
 
 const kb = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 
@@ -28,37 +28,16 @@ export default function BackupTab() {
   }, [data]);
 
   const download = async () => {
-    const text = JSON.stringify(data, null, 1);
-    if (cloud) {
-      // Inside Claude a page may not download by itself: the platform asks the owner first.
-      const dl = await use<Downloads>('downloads');
-      if (!dl) {
-        setMsg(a('التنزيل غير متاح هنا. استخدم زر النسخ.', 'Download is not available here. Use Copy instead.'));
-        return;
-      }
-      try {
-        await dl.save({ filename: 'menu.json', data: text });
-        setMsg(a('تم حفظ menu.json', 'menu.json saved'));
-      } catch (e) {
-        const c = errCode(e);
-        setMsg(c === 'declined' ? '' : a('تعذّر الحفظ. استخدم زر النسخ.', 'Could not save. Use Copy instead.'));
-      }
-      return;
-    }
-    try {
-      const blob = new Blob([text], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'menu.json';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-      setMsg(a('تم تنزيل menu.json', 'menu.json downloaded'));
-    } catch {
-      setMsg(a('التنزيل غير متاح هنا. استخدم زر النسخ.', 'Download is blocked here. Use Copy instead.'));
-    }
+    const r = await saveFile('menu.json', JSON.stringify(data, null, 1));
+    setMsg(
+      r === 'saved'
+        ? cloud
+          ? a('تم حفظ menu.json', 'menu.json saved')
+          : a('تم تنزيل menu.json', 'menu.json downloaded')
+        : r === 'declined'
+          ? ''
+          : a('التنزيل غير متاح هنا. استخدم زر النسخ.', 'Download is not available here. Use Copy instead.'),
+    );
   };
 
   const copyAll = async () => {

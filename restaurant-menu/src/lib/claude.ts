@@ -25,6 +25,18 @@ export interface UserCap {
 export interface Downloads {
   save(req: { filename: string; data: string | Blob }): Promise<{ status: 'saved' | 'delivered' }>;
 }
+/** What the platform says about sharing: who can open the page now. */
+export interface ShareState {
+  action: string;
+  access?: 'owner' | 'users' | 'org' | 'public';
+  label: string;
+  description?: string;
+  open: boolean;
+  disabled?: string;
+}
+export interface UiCap {
+  share(o: { at?: HTMLElement; change(s: ShareState | null): void }): Promise<{ set(p: { open: boolean }): Promise<void>; release(): void }>;
+}
 export interface ArtifactCap {
   publish(html: string): Promise<{ version: string }>;
 }
@@ -61,7 +73,7 @@ const rt = (): Runtime | null => {
 export const inClaude = () => rt() !== null;
 
 /** Resolve a capability; null when absent or on any failure. Never throws. */
-export async function use<T>(name: 'db' | 'assets' | 'user' | 'artifact' | 'sample' | 'downloads'): Promise<T | null> {
+export async function use<T>(name: 'db' | 'assets' | 'user' | 'artifact' | 'sample' | 'downloads' | 'ui'): Promise<T | null> {
   const r = rt();
   if (!r) return null;
   try {
