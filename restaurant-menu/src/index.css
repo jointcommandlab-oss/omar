@@ -92,6 +92,8 @@ input, textarea, select { font-size: 16px; }
 @media print {
   body { background: #fff; }
   .no-print { display: none !important; }
+  /* A screen that fills the window and scrolls inside itself prints whole, not just what was in view. */
+  .print-free { display: block !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }
   .print-sheet { padding: 0 !important; }
   .qr-card { break-inside: avoid; box-shadow: none !important; border: 1px solid #ccc !important; }
 }

@@ -7,6 +7,11 @@
 //   node server.mjs --pay-setup          turn online payment on (asks for the payment company's keys)
 //   node server.mjs --pay-off            turn online payment off
 //
+// Two keys. The owner key does everything. The cashier code runs the cashier screen: it takes
+// and serves orders, closes bills paid at the till, prints the tables' codes and changes the
+// menu (dishes, prices, what is sold out). It cannot change the café's settings, cannot give a
+// table a new code, and cannot strike a bill or an accepted order off: those are the owner's.
+//
 // Everything lives in DATA_DIR: menu.db (a SQLite database: the owner's working copy, the menu
 // guests see and its earlier versions, the tables and their codes, the orders, the payments,
 // the keys as hashes), uploads/ (dish photos) and pay.json (the payment company's keys).
@@ -277,8 +282,10 @@ function makeKey(role) {
       '',
       `    ${key}`,
       '',
-      'For the cashier screen (add #cashier to the link): it takes and closes orders, it cannot change the menu.',
-      'لشاشة الكاشير (أضف #cashier إلى الرابط): تستقبل الطلبات وتغلقها، ولا تغيّر المنيو.',
+      'For the cashier screen (the link followed by /cashier): orders, bills paid at the till, the tables’ codes, dishes and prices.',
+      'It cannot change the settings, and cannot strike a bill or an accepted order off.',
+      'لشاشة الكاشير (الرابط وبعده ‎/cashier): الطلبات، إغلاق الفواتير المدفوعة، رموز الطاولات، الأصناف والأسعار.',
+      'لا تغيّر الإعدادات، ولا تلغي فاتورة ولا طلباً بعد قبوله.',
     ]);
   return key;
 }
@@ -490,6 +497,27 @@ async function menuFrom(req, res) {
   return d;
 }
 
+/** The settings inside a stored menu. */
+const settingsOf = (row) => {
+  try {
+    return row ? (JSON.parse(row.json).settings ?? null) : null;
+  } catch {
+    return null;
+  }
+};
+/**
+ * The page says which copy its save started from (X-Base-Updated). If the stored working copy
+ * is newer than that, someone else has saved meanwhile, and this save would undo their work:
+ * it is refused, and the page takes the newer copy before going on. Gives that copy's date, or 0.
+ */
+function staleFor(req) {
+  const said = req.headers['x-base-updated'];
+  const base = Number(said);
+  if (said === undefined || !Number.isFinite(base)) return 0;
+  const row = sql.latest.get('draft');
+  return row && row.updated_at > base ? row.updated_at : 0;
+}
+
 /** The published menu, as guests download it. */
 function sendLive(req, res) {
   if (!live) return send(res, 404, 'Not found');
@@ -694,6 +722,8 @@ function keepBase(text) {
   bases = [...bases.filter((b) => b !== base), base].slice(-6);
   sql.setMeta.run('bases', JSON.stringify(bases));
 }
+// The address the server was installed with counts too, and comes first after a restart.
+for (const u of String(process.env.PUBLIC_URL || '').split(/[\s,]+/).filter(Boolean)) keepBase(u);
 /** The site's address to return a guest to: the one they came by if it is one of ours, else the latest. */
 const baseFor = (origin) => bases.findLast((b) => b.startsWith(`${origin}/`)) ?? bases[bases.length - 1] ?? null;
 
@@ -891,7 +921,8 @@ async function handle(req, res) {
 
     // ----- the cashier screen (the cashier code, or the owner key)
     if (p === '/api/staff/orders' && get) {
-      if (!staffOnly(req, res)) return;
+      const role = keyed(req, res, 'staff');
+      if (!role) return;
       const etag = `"o${version}"`;
       if (req.headers['if-none-match'] === etag) return send(res, 304, '', { ETag: etag, 'Cache-Control': 'no-store' });
       const now = Date.now();
@@ -900,11 +931,12 @@ async function handle(req, res) {
       const alerts = sql.alerts
         .all(now - 24 * 3600 * 1000)
         .map((r) => ({ id: r.id, table: r.table_n, kind: r.status === 'failed' ? 'mismatch' : 'refund', amount: r.status === 'failed' ? r.amount : r.refund, at: r.updated_at }));
-      return json(res, 200, { version, now, ordering: canOrder(), published: !!live, pay: pay ? { online: true, test: !pay.live } : { online: false }, orders, alerts }, { ETag: etag });
+      return json(res, 200, { version, now, role, ordering: canOrder(), published: !!live, pay: pay ? { online: true, test: !pay.live } : { online: false }, orders, alerts }, { ETag: etag });
     }
     const one = /^\/api\/staff\/orders\/(\d{1,12})$/.exec(p);
     if (one && req.method === 'POST') {
-      if (!staffOnly(req, res)) return;
+      const role = keyed(req, res, 'staff');
+      if (!role) return;
       const body = await bodyOf(req, res);
       if (!body) return;
       const id = Number(one[1]);
@@ -913,6 +945,9 @@ async function handle(req, res) {
       const apply = () => {
         const row = sql.order.get(id);
         if (!NEXT[row.status]?.includes(body.status) || (row.paid_at && body.status === 'cancelled')) return json(res, 409, { error: 'not_allowed', status: row.status });
+        // The cashier may turn a new order down. Once it was accepted it is part of the table's bill,
+        // and only the owner takes anything off a bill.
+        if (body.status === 'cancelled' && role !== 'owner' && row.status !== 'new') return json(res, 403, { error: 'owner_only' });
         sql.setStatus.run(body.status, Date.now(), row.id);
         touch();
         return json(res, 200, orderOut(sql.order.get(row.id)));
@@ -928,7 +963,8 @@ async function handle(req, res) {
     // Closing a table: its unpaid orders were paid at the till, or are struck off.
     const close = /^\/api\/staff\/tables\/(\d{1,4})\/(paid|void)$/.exec(p);
     if (close && req.method === 'POST') {
-      if (!staffOnly(req, res)) return;
+      // Closing a bill that was paid is the cashier's work; striking one off is the owner's alone.
+      if (!keyed(req, res, close[2] === 'void' ? 'owner' : 'staff')) return;
       const body = await bodyOf(req, res);
       if (!body) return;
       const n = Number(close[1]);
@@ -947,16 +983,18 @@ async function handle(req, res) {
       });
     }
 
-    // ----- the tables and their codes (the owner)
-    if (p === '/api/tables' && get) return ownerOnly(req, res) ? json(res, 200, { tables: sql.tables.all() }) : undefined;
+    // ----- the tables and their codes (printing them: the cashier too; a new code for a table: the owner)
+    if (p === '/api/tables' && get) return staffOnly(req, res) ? json(res, 200, { tables: sql.tables.all() }) : undefined;
     if (p === '/api/tables' && req.method === 'POST') {
-      if (!ownerOnly(req, res)) return;
+      const role = keyed(req, res, 'staff');
+      if (!role) return;
       const body = await bodyOf(req, res);
       if (!body) return;
       const upTo = Number(body.upTo);
       if (!Number.isInteger(upTo) || upTo < 1 || upTo > 300) return json(res, 422, { error: 'bad_request' });
-      // The address the QR codes are made with is where guests reach the site (and return to after paying).
-      keepBase(typeof body.base === 'string' && body.base ? body.base : `${String(req.headers.origin || '')}/`);
+      // The address the QR codes are made with is where guests reach the site (and return to after
+      // paying). Only the owner's word is taken for it.
+      if (role === 'owner') keepBase(typeof body.base === 'string' && body.base ? body.base : `${String(req.headers.origin || '')}/`);
       for (let n = 1; n <= upTo; n++) if (!sql.tableByN.get(n)) setTableCode(n);
       return json(res, 200, { tables: sql.tables.all() });
     }
@@ -969,30 +1007,49 @@ async function handle(req, res) {
       return json(res, 200, { tables: sql.tables.all() });
     }
 
-    // The owner's working copy: saved with every change, seen by the owner's devices only.
+    // The working copy: saved with every change, seen by the owner's devices and the cashier's.
     if (p === '/api/draft' && get) {
-      if (!ownerOnly(req, res)) return;
+      if (!staffOnly(req, res)) return;
       const row = sql.latest.get('draft');
-      return row ? send(res, 200, row.json, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store' }) : send(res, 204);
+      if (!row) return send(res, 204);
+      // An open panel asks every few seconds whether another device has saved: "no" is a few bytes.
+      const etag = `"d${row.id}"`;
+      if (req.headers['if-none-match'] === etag) return send(res, 304, '', { ETag: etag, 'Cache-Control': 'no-store' });
+      return send(res, 200, row.json, { 'Content-Type': TYPES['.json'], 'Cache-Control': 'no-store', ETag: etag });
     }
     if (p === '/api/draft' && req.method === 'PUT') {
-      if (!ownerOnly(req, res)) return;
+      const role = keyed(req, res, 'staff');
+      if (!role) return;
       const d = await menuFrom(req, res);
       if (!d) return;
+      const newer = staleFor(req);
+      if (newer) return json(res, 409, { error: 'stale', updatedAt: newer });
+      if (role !== 'owner') d.settings = settingsOf(sql.latest.get('draft')) ?? live?.menu.settings ?? d.settings;
       storeMenu('draft', d);
       return json(res, 200, { ok: true, updatedAt: d.updatedAt });
     }
     // What guests see. Publishing also makes it the working copy.
     if (p === '/api/menu' && req.method === 'PUT') {
-      if (!ownerOnly(req, res)) return;
+      const role = keyed(req, res, 'staff');
+      if (!role) return;
       const d = await menuFrom(req, res);
       if (!d) return;
-      storeMenu('published', d);
-      storeMenu('draft', d);
+      const newer = staleFor(req);
+      if (newer) return json(res, 409, { error: 'stale', updatedAt: newer });
+      if (role === 'owner') {
+        storeMenu('published', d);
+        storeMenu('draft', d);
+      } else {
+        // A cashier publishes dishes and prices. Guests keep the settings they see now, and the
+        // working copy keeps its own (the owner may be part-way through changing them).
+        const working = settingsOf(sql.latest.get('draft')) ?? live?.menu.settings ?? d.settings;
+        storeMenu('published', { ...d, settings: live?.menu.settings ?? working });
+        storeMenu('draft', { ...d, settings: working });
+      }
       return json(res, 200, { ok: true, updatedAt: d.updatedAt });
     }
     if (p === '/api/photo' && req.method === 'POST') {
-      if (!ownerOnly(req, res)) return;
+      if (!staffOnly(req, res)) return;
       let body;
       try {
         body = await readBody(req, MAX_PHOTO);
@@ -1010,6 +1067,13 @@ async function handle(req, res) {
   }
 
   if (!get) return send(res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
+  // Links of their own, to tell apart at a glance: /admin, /cashier, /table/7/<its code>. Each
+  // leads to the one page, which reads what follows "#".
+  const own = /^\/(admin|cashier)\/?$/.exec(p) ?? /^\/(table)\/(\d{1,3})(?:\/([a-z0-9]{4,16}))?\/?$/.exec(p);
+  if (own) {
+    const where = own[1] === 'table' ? `table-${Number(own[2])}${own[3] ? `-${own[3]}` : ''}` : own[1];
+    return send(res, 302, '', { Location: `${'../'.repeat(p.split('/').length - 2) || './'}#${where}`, 'Cache-Control': 'no-cache' });
+  }
   // What the owner published, then the site itself.
   if (p === '/menu.json') return sendLive(req, res);
   if (p.startsWith('/uploads/')) return sendFile(req, res, UPLOADS, p.slice('/uploads/'.length), 'public, max-age=31536000, immutable', { 'Content-Security-Policy': "default-src 'none'" });

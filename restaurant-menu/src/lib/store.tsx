@@ -5,7 +5,7 @@ import { idbGet, idbSet, session } from './db';
 import { errCode, inClaude, use, type ArtifactCap, type Assets, type Db, type DocSnap, type UserCap } from './claude';
 import { buildPageHtml, hasInlinePhotos, publicCopy, readBaked } from './page';
 import { dataUrlToBlob } from './image';
-import { checkKey, getDraft, hasPublished, isToken, ownerKey, putDraft, putMenu, serverInfo, uploadPhoto } from './server';
+import { cashierCode, draftUnchanged, editKey, forgetEditKey, getDraft, hasPublished, ownerKey, putDraft, putMenu, serverInfo, signIn, uploadPhoto, type Role as ServerRole } from './server';
 
 export type SaveState = 'saved' | 'saving' | 'error' | 'memory' | 'connecting' | 'offline' | 'readonly' | 'tooBig';
 export type Source = 'local' | 'published' | 'sample' | 'cloud' | 'baked';
@@ -27,6 +27,12 @@ interface Store {
   serverSync: boolean;
   /** Call after the owner key was entered: brings the working copy from the server, or sends this device's. */
   syncServer: () => Promise<void>;
+  /** On that server: whose key this device saves with. The cashier's changes dishes and prices, not settings. */
+  serverRole: ServerRole | null;
+  /** Take the server's working copy if it is newer and nothing here is waiting to be saved. An editor calls this when it opens, and now and then. */
+  refreshServer: () => Promise<void>;
+  /** When this device last had to drop a change because another device had saved meanwhile (0: never). */
+  conflictAt: number;
   /** Cloud: the database answered, edits are safe to make. Local: always true. */
   synced: boolean;
   source: Source;
@@ -348,6 +354,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   // ---------- The owner's own server: the working copy lives in its database ----------
   const [serverSync, setServerSync] = useState(false);
+  const [serverRole, setServerRole] = useState<ServerRole | null>(null);
+  const [conflictAt, setConflictAt] = useState(0);
   const syncOn = useRef(false);
   const pushTimer = useRef<number | undefined>(undefined);
   const pushing = useRef<Promise<void>>(Promise.resolve());
@@ -375,10 +383,37 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return out;
   }, []);
 
+  /** Put the server's working copy in place of this device's, and look again at what guests see. */
+  const takeServerCopy = useCallback(async (key: string): Promise<boolean> => {
+    const remote = normalize(await getDraft(key));
+    if (!remote) return false;
+    pushedAt.current = remote.updatedAt;
+    window.clearTimeout(timer.current);
+    window.clearTimeout(pushTimer.current);
+    latest.current = remote;
+    history.current = [];
+    setCanUndo(false);
+    setData(remote);
+    setSource('local');
+    dirty.current = false;
+    setSaveState('saved');
+    idbSet(KEY, remote).catch(() => {});
+    try {
+      const res = await fetch('./menu.json', { cache: 'no-store' });
+      if (res.ok) {
+        const pub = normalize(JSON.parse(await res.text()));
+        if (pub) setPublished(pub);
+      }
+    } catch {
+      /* what guests see is looked at again later */
+    }
+    return true;
+  }, []);
+
   /** Send this device's working copy to the server, one save at a time. */
   const pushDraft = useCallback(() => {
     pushing.current = pushing.current.then(async () => {
-      const key = ownerKey.get();
+      const key = editKey();
       if (!syncOn.current || !key) {
         // The key was removed from this device: edits stay here until it is entered again.
         syncOn.current = false;
@@ -401,7 +436,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           idbSet(KEY, clean).catch(() => {});
         }
         d = clean;
-        await putDraft(key, publicCopy(d));
+        await putDraft(key, publicCopy(d), pushedAt.current);
         pushedAt.current = d.updatedAt;
         if (latest.current.updatedAt <= pushedAt.current) {
           dirty.current = false;
@@ -410,33 +445,51 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       } catch (e) {
         const code = errCode(e);
+        if (code === 'stale') {
+          // Another device saved first. Its copy is taken, and the change made here on the old
+          // copy is dropped rather than allowed to undo theirs; the panel says so.
+          const took = await takeServerCopy(key).catch(() => false);
+          if (took) setConflictAt(Date.now());
+          else setSaveState('offline');
+          return;
+        }
         if (code === 'key_wrong') {
-          ownerKey.clear();
+          forgetEditKey();
           syncOn.current = false;
           setServerSync(false);
+          setServerRole(null);
         }
         setSaveState(code === 'too_large' || code === 'bad_menu' ? 'tooBig' : 'offline');
       }
     });
     return pushing.current;
-  }, [uploadInline]);
+  }, [uploadInline, takeServerCopy]);
 
   const publishNow = useRef<() => Promise<void>>(async () => undefined);
   /** After the key is known: take the server's working copy if it is newer, else send this device's. */
   const syncServer = useCallback(async () => {
     if (cloud) return;
-    if (!ownerKey.get()) {
+    const off = () => {
       syncOn.current = false;
       setServerSync(false);
-      return;
+      setServerRole(null);
+    };
+    if (!editKey()) return off();
+    // The server says whose key it is, and gives the token this device keeps in place of the key.
+    const who = await signIn(editKey());
+    if (typeof who === 'string') {
+      if (who === 'key_wrong') forgetEditKey();
+      return off();
     }
-    // A device that still holds the key as it was typed swaps it for its token.
-    if (!isToken(ownerKey.get())) await checkKey(ownerKey.get());
-    const key = ownerKey.get();
+    if (ownerKey.get()) {
+      if (who.role === 'owner') ownerKey.set(who.token);
+    } else cashierCode.set(who.token);
+    const key = editKey();
     try {
       const remote = normalize(await getDraft(key));
       syncOn.current = true;
       setServerSync(true);
+      setServerRole(who.role);
       if (remote && remote.updatedAt >= MENU_STAMP && remote.updatedAt > latest.current.updatedAt) {
         pushedAt.current = remote.updatedAt;
         latest.current = remote;
@@ -451,11 +504,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
       // menu as it stands, unless the owner has edits of their own waiting to be published.
       if (latest.current.updatedAt <= MENU_STAMP && (await hasPublished()) === false) await publishNow.current().catch(() => undefined);
     } catch (e) {
-      if (errCode(e) === 'key_wrong') ownerKey.clear();
-      syncOn.current = false;
-      setServerSync(false);
+      if (errCode(e) === 'key_wrong') forgetEditKey();
+      off();
     }
   }, [cloud, pushDraft]);
+
+  /** Another device may have saved since: take its copy, unless something here is still waiting to be saved. */
+  const refreshServer = useCallback(async () => {
+    if (cloud) return;
+    // A device that was given its key after the page opened (the cashier screen) starts saving now.
+    if (!syncOn.current) return editKey() ? syncServer() : undefined;
+    if (dirty.current || latest.current.updatedAt > pushedAt.current) return;
+    await pushing.current;
+    if (dirty.current || latest.current.updatedAt > pushedAt.current) return;
+    try {
+      if (await draftUnchanged(editKey())) return;
+      const remote = normalize(await getDraft(editKey()));
+      if (remote && remote.updatedAt > pushedAt.current && !dirty.current && latest.current.updatedAt <= pushedAt.current) await takeServerCopy(editKey());
+    } catch (e) {
+      if (errCode(e) === 'key_wrong') {
+        forgetEditKey();
+        syncOn.current = false;
+        setServerSync(false);
+        setServerRole(null);
+      }
+    }
+  }, [cloud, syncServer, takeServerCopy]);
 
   const sought = useRef(false);
   const seekServer = useCallback(() => {
@@ -472,7 +546,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (cloud) return;
     const again = () => {
-      if (syncOn.current && document.visibilityState === 'visible' && latest.current.updatedAt > pushedAt.current) pushDraft();
+      if (!syncOn.current || document.visibilityState !== 'visible') return;
+      if (latest.current.updatedAt > pushedAt.current) pushDraft();
+      else refreshServer();
     };
     window.addEventListener('online', again);
     document.addEventListener('visibilitychange', again);
@@ -480,7 +556,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('online', again);
       document.removeEventListener('visibilitychange', again);
     };
-  }, [cloud, pushDraft]);
+  }, [cloud, pushDraft, refreshServer]);
 
   const persist = useCallback(
     (next: MenuData) => {
@@ -584,7 +660,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     async (dataUrl: string) => {
       if (!cloud) {
         // On the owner's server a new picture goes straight up, so the menu holds only its address.
-        const key = ownerKey.get();
+        const key = editKey();
         if (!syncOn.current || !key) return dataUrl;
         try {
           const url = await uploadPhoto(key, dataUrlToBlob(dataUrl));
@@ -605,7 +681,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   // On the owner's own server: pictures go up first, then the menu guests download.
   const publishServer = useCallback(async () => {
-    const key = ownerKey.get();
+    const key = editKey();
     if (!key) throw { code: 'key_needed' };
     window.clearTimeout(timer.current);
     window.clearTimeout(pushTimer.current);
@@ -618,7 +694,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setData(clean);
     }
     d = clean;
-    await putMenu(key, publicCopy(d));
+    try {
+      await putMenu(key, publicCopy(d), pushedAt.current);
+    } catch (e) {
+      if (errCode(e) === 'stale') {
+        // Another device saved first: its copy is taken, and nothing is published until it has been looked at.
+        if (await takeServerCopy(key).catch(() => false)) setConflictAt(Date.now());
+      }
+      throw e;
+    }
     setPublished(d);
     pushedAt.current = Math.max(pushedAt.current, d.updatedAt);
     if (latest.current.updatedAt === d.updatedAt) {
@@ -627,7 +711,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setSaveState('saved');
       setSavedAt(Date.now());
     }
-  }, [uploadInline]);
+  }, [uploadInline, takeServerCopy]);
   publishNow.current = publishServer;
 
   const publish = useCallback(async () => {
@@ -667,6 +751,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       seekServer,
       serverSync,
       syncServer,
+      serverRole,
+      refreshServer,
+      conflictAt,
       publish: cloud ? (canPublish ? publish : null) : server ? publishServer : null,
       savePhoto,
       update,
@@ -674,7 +761,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       undo,
       canUndo,
     }),
-    [data, ready, cloud, role, synced, source, saveState, savedAt, published, unpublished, canPublish, publish, publishServer, server, seekServer, serverSync, syncServer, savePhoto, update, replace, undo, canUndo],
+    [data, ready, cloud, role, synced, source, saveState, savedAt, published, unpublished, canPublish, publish, publishServer, server, seekServer, serverSync, syncServer, serverRole, refreshServer, conflictAt, savePhoto, update, replace, undo, canUndo],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

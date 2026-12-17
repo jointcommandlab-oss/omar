@@ -169,6 +169,14 @@ case "$FRONT" in
   tunnel) BIND=127.0.0.1; PROXY=cf ;;
   *) BIND=0.0.0.0; PROXY=0 ;;
 esac
+# The address guests use, for the server to send them back to after paying: its names over HTTPS
+# where there is a front for them, else the server by its number.
+PUBLIC=""
+if [ "$FRONT" != direct ]; then for d in $DOMAIN; do PUBLIC="$PUBLIC https://$d/"; done; fi
+if [ -z "$PUBLIC" ] && [ -n "$IP" ]; then
+  if [ "$FRONT" = caddy ]; then PUBLIC="http://$IP/"; else PUBLIC="http://$IP:$PORT/"; fi
+fi
+PUBLIC="$(printf '%s' "$PUBLIC" | sed 's/^ //')"
 mkdir -p "$ROOT/etc/systemd/system"
 cat >"$ROOT/etc/systemd/system/$NAME.service" <<UNIT
 [Unit]
@@ -182,6 +190,7 @@ Group=$RUN_USER
 WorkingDirectory=/opt/$NAME/current
 ExecStart=/opt/$NAME/node/bin/node /opt/$NAME/current/server.mjs
 Environment=PORT=$PORT HOST=$BIND DATA_DIR=/var/lib/$NAME SITE_DIR=/opt/$NAME/current/site TRUST_PROXY=$PROXY QUIET=1
+Environment="PUBLIC_URL=$PUBLIC"
 Restart=always
 RestartSec=2
 NoNewPrivileges=true
@@ -292,9 +301,9 @@ elif [ "$FRONT" = tunnel ]; then
 else
   [ -n "$IP" ] && echo "   Link:        http://$IP:$PORT/"
 fi
-echo "   Admin:       add  #admin  to the link   (lock code 1234, change it in Settings)"
+echo "   Admin:       the link followed by  admin    (lock code 1234, change it in Settings)"
 [ -n "$KEY" ] && echo "   Owner key:   $KEY"
-echo "   Cashier:     add  #cashier  to the link   (the screen at the till: orders from the tables)"
+echo "   Cashier:     the link followed by  cashier  (the screen at the till: orders, the menu, the tables' codes)"
 [ -n "$CODE" ] && echo "   Cashier code: $CODE"
 echo
 echo "   Later:  $NAME status | key | cashier-code | pay | logs | update | domain <name> | tunnel <name> | backup"

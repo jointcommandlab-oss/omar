@@ -74,7 +74,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     const newCtx = (opts = {}) => b.newContext({ ...opts, ignoreHTTPSErrors: HTTPS });
     const watch = (p, tag) => {
       p.on('pageerror', (e) => errors.push(`${tag} pageerror: ${e.message}`));
-      p.on('console', (m) => { if (m.type() === 'error' && !/menu\.json|api\/(login|table|staff)/.test(m.text() + (m.location().url || ''))) errors.push(`${tag} console: ${m.text()} ${m.location().url || ''}`); });
+      p.on('console', (m) => { if (m.type() === 'error' && !/menu\.json|api\/(login|table|staff|draft)/.test(m.text() + (m.location().url || ''))) errors.push(`${tag} console: ${m.text()} ${m.location().url || ''}`); });
     };
     // The payment company's page, as far as a test needs it: the amount, a button that pays, one that goes back.
     const checkout = async (ctx, { hook = true } = {}) => {
@@ -116,13 +116,16 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     ok(pub === 200, 'owner: entering the key on a fresh server publishes the menu as it stands, so tables can order');
     await o.getByRole('button', { name: 'رموز QR', exact: true }).click();
     const cards = o.getByTestId('qr-card');
-    await o.waitForFunction(() => [...document.querySelectorAll('[data-testid="qr-card"]')].some((c) => /#table-1-[a-z0-9]{10}$/.test(c.dataset.url || '')), null, { timeout: 8000 });
+    await o.waitForFunction(() => [...document.querySelectorAll('[data-testid="qr-card"]')].some((c) => /\/table\/1\/[a-z0-9]{10}$/.test(c.dataset.url || '')), null, { timeout: 8000 });
     const urls = await cards.evaluateAll((els) => els.map((e) => e.dataset.url));
-    const linkOf = (n) => urls.find((u) => new RegExp(`#table-${n}-[a-z0-9]{10}$`).test(u));
+    const linkOf = (n) => urls.find((u) => new RegExp(`/table/${n}/[a-z0-9]{10}$`).test(u));
+    /** The whole menu, on the page a table's link led to. */
+    const MENU_PAGE = `${BASE}#menu`;
     ok(urls.length === 13 && urls[0] === BASE.replace(/\/$/, '/') && [1, 2, 3, 12].every(linkOf), `owner: QR tab shows a general code and 12 table codes, each table's link carrying its own code (${linkOf(1)})`);
     ok(new Set(urls).size === 13, 'owner: every code is different');
     ok((await o.getByTestId('table-ordering').innerText()).includes('يرسل طلبها إلى شاشة الكاشير'), 'owner: the tab says these codes send orders to the cashier screen');
-    ok((await o.getByTestId('cashier-link').innerText()).trim() === `${BASE}#cashier`, 'owner: the tab gives the cashier screen’s link');
+    ok((await o.getByTestId('cashier-link').innerText()).trim() === `${BASE}cashier` && (await o.getByTestId('admin-link').innerText()).trim() === `${BASE}admin`, 'owner: the tab gives a link of its own for the cashier screen and for the admin panel');
+    ok(urls.slice(1).every((u, i) => u.startsWith(`${BASE}table/${i + 1}/`)), `owner: each table’s link names the table, so they are told apart at a glance (${linkOf(7)})`);
     await o.getByTestId('cashier-link').scrollIntoViewIfNeeded();
     await shot(o, 't01-owner-qr.png');
     // A new code for one table: its old link stops ordering.
@@ -131,13 +134,14 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await o.getByRole('alertdialog').getByRole('button', { name: 'رمز جديد' }).click();
     await o.waitForFunction((was) => document.querySelectorAll('[data-testid="qr-card"]')[12].dataset.url !== was, old12, { timeout: 8000 });
     const new12 = await cards.nth(12).getAttribute('data-url');
-    ok(/#table-12-[a-z0-9]{10}$/.test(new12) && new12 !== old12, 'owner: a table can be given a new code');
-    ok((await fetch(`${API}api/table?code=${old12.split('-').pop()}`)).status === 404 && (await fetch(`${API}api/table?code=${new12.split('-').pop()}`)).status === 200, 'owner: the old code of that table no longer works, the new one does');
+    ok(/\/table\/12\/[a-z0-9]{10}$/.test(new12) && new12 !== old12, 'owner: a table can be given a new code');
+    ok((await fetch(`${API}api/table?code=${old12.split('/').pop()}`)).status === 404 && (await fetch(`${API}api/table?code=${new12.split('/').pop()}`)).status === 200, 'owner: the old code of that table no longer works, the new one does');
 
     // ============================================================ the cashier's iPad
     const cctx = await newCtx({ viewport: { width: 1180, height: 820 }, hasTouch: true });
     const c = await cctx.newPage(); watch(c, 'cashier');
-    await go(c, BASE + '#cashier');
+    await go(c, BASE + 'cashier');
+    ok(c.url() === BASE + '#cashier', 'cashier: the cashier link (…/cashier) leads to the cashier screen');
     const gate = c.getByTestId('cashier-gate');
     await gate.waitFor({ timeout: 8000 });
     ok(true, 'cashier: the screen asks for the cashier code');
@@ -169,7 +173,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     ok((await g.getByText('طاولة 1').count()) > 0, 'guest: the table’s QR opens the menu with "Table 1"');
     ok((await g.getByTestId('welcome-pay').count()) === 0, 'guest: no bill to pay before ordering');
     await g.getByRole('button', { name: 'عرض المنيو' }).click();
-    await go(g, linkOf(1).replace(/#.*/, '#menu'));
+    await go(g, MENU_PAGE);
     await g.waitForTimeout(500);
     const add = async (page, name) => {
       const btn = page.getByRole('button', { name: `أضف إلى الطلب: ${name}`, exact: true }).first();
@@ -241,6 +245,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await c.waitForFunction(() => !document.querySelector('[data-testid="col-preparing"] [data-testid="order"]'), null, { timeout: 5000 });
     ok(num(await bill1.getByTestId('bill-due').innerText()) === num(dueText), 'cashier: served: table 1’s bill is open, with the same amount the guest sees');
     ok((await c.getByText('قُدّم طلب طاولة 1').count()) > 0 && (await c.getByRole('button', { name: 'تراجع' }).count()) === 1, 'cashier: "served" can be undone for a few seconds');
+    ok((await board.getAttribute('data-role')) === 'staff' && (await bill1.getByRole('button', { name: 'إلغاء الفاتورة' }).count()) === 0 && (await bill1.getByRole('button', { name: 'دُفع نقداً' }).count()) === 1, 'cashier: can close table 1’s bill as paid, but has no way to strike it off');
     await bill1.getByRole('button', { name: 'تفاصيل الفاتورة' }).click();
     const billText = await bill1.innerText();
     ok(plain.every((n) => billText.includes(n)), 'cashier: the bill opens to show its dishes');
@@ -296,7 +301,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await go(e, linkOf(2));
     await e.getByRole('button', { name: 'English' }).click();
     await e.getByRole('button', { name: 'View menu' }).click();
-    await go(e, linkOf(2).replace(/#.*/, '#menu'));
+    await go(e, MENU_PAGE);
     await e.waitForTimeout(500);
     const dyn = MENU.items.find((i) => i.id === 'i-off-dynamite');
     const chosen = dyn.name.en;
@@ -328,6 +333,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     ok((await card2.innerText()).includes(chosen) && (await card2.innerText()).includes('Shrimp') && (await card2.innerText()).includes('extra spicy'), 'cashier: the dish, the choice made and the note for the kitchen are on the order');
     await card2.getByRole('button', { name: 'Accept and prepare' }).click();
     await c.getByTestId('col-preparing').locator('[data-testid="order"][data-table="2"]').waitFor({ timeout: 5000 });
+    ok((await c.getByTestId('col-preparing').locator('[data-testid="order"][data-table="2"]').getByRole('button', { name: 'Cancel the order' }).count()) === 0, 'cashier: an accepted order cannot be cancelled from the cashier’s screen');
     await c.getByRole('button', { name: 'العربية' }).click();
     const bill2 = c.locator('[data-testid="bill"][data-table="2"]');
     await bill2.getByRole('button', { name: 'دُفع نقداً' }).click();
@@ -345,7 +351,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     const d = await g4ctx.newPage(); watch(d, 'guest3');
     await go(d, linkOf(3));
     await d.getByRole('button', { name: 'عرض المنيو' }).click();
-    await go(d, linkOf(3).replace(/#.*/, '#menu'));
+    await go(d, MENU_PAGE);
     await d.waitForTimeout(400);
     await add(d, plain[0]);
     await d.getByRole('button', { name: /عرض الطلب/ }).first().click();
@@ -365,7 +371,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     const g5 = await (await newCtx(phone)).newPage(); watch(g5, 'guest-stale');
     await go(g5, old12);
     await g5.getByRole('button', { name: 'عرض المنيو' }).click();
-    await go(g5, old12.replace(/#.*/, '#menu'));
+    await go(g5, MENU_PAGE);
     await g5.waitForTimeout(400);
     await add(g5, plain[0]);
     await g5.getByRole('button', { name: /عرض الطلب/ }).first().click();
@@ -379,14 +385,88 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await g6.getByRole('button', { name: /عرض الطلب/ }).first().click();
     ok((await g6.getByTestId('send-order').count()) === 0 && (await g6.getByText('اعرض الطلب على النادل').count()) === 1, 'guest: the general code (no table) keeps the earlier way: show the order to the waiter');
 
+    // ============================================================ the cashier's other tab: the menu and the tables' codes
+    const draftNow = async () => (await fetch(`${API}api/draft`, { headers: { Authorization: `Bearer ${owner}` } })).json();
+    const liveNow = async () => (await fetch(`${API}menu.json`)).json();
+    const priceOf = (m, id) => m.items.find((i) => i.id === id).price;
+    const waitFor = async (fn, ms = 8000) => { const end = Date.now() + ms; for (;;) { if (await fn()) return true; if (Date.now() > end) return false; await wait(200); } };
+    const setPrice = async (page, name, value) => {
+      await page.locator('li', { hasText: name }).first().getByRole('button', { name: 'تعديل' }).click();
+      const dlg = page.getByRole('dialog');
+      await dlg.getByText('السعر', { exact: true }).locator('..').locator('input').fill(String(value));
+      await dlg.getByRole('button', { name: 'حفظ' }).first().click();
+    };
+    const toast = MENU.items.find((i) => i.id === 'i-avocado-toast');
+    const platter = MENU.items.find((i) => i.id === 'i-breakfast-platter');
+    await c.getByRole('tab', { name: 'المنيو والرموز' }).click();
+    const panel = c.getByTestId('menu-panel');
+    await panel.waitFor({ timeout: 10000 });
+    await panel.getByRole('button', { name: 'الأصناف' }).waitFor();
+    const tabsSeen = await panel.locator('nav button').evaluateAll((els) => els.map((x) => x.textContent.replace(/\d+/g, '').trim()));
+    ok((await panel.getAttribute('data-role')) === 'staff' && ['الأصناف', 'الأقسام', 'القوائم', 'الإضافات', 'رموز QR'].every((t) => tabsSeen.includes(t)) && !tabsSeen.some((t) => /الإعدادات|النسخ/.test(t)), `cashier: the second tab holds the dishes, sections, add-ons and codes, and no settings or backup (${tabsSeen.join(' · ')})`);
+    await setPrice(c, toast.name.ar, 33);
+    ok(await waitFor(async () => priceOf(await draftNow(), toast.id) === 33), 'cashier: changes a price; it is saved on the server by itself');
+    ok(priceOf(await liveNow(), toast.id) === toast.price, 'cashier: guests still see the old price');
+    await shot(c, 't15-cashier-menu.png');
+    await c.getByRole('button', { name: /نشر للزبائن|انشر الآن/ }).first().click();
+    await c.getByRole('alertdialog').getByRole('button', { name: 'نشر' }).click();
+    ok(await waitFor(async () => priceOf(await liveNow(), toast.id) === 33), 'cashier: publishes; guests now get the new price');
+    ok((await liveNow()).settings.name.en === MENU.settings.name.en, 'cashier: the café’s settings are as they were');
+    // An order arrives while the cashier is in the menu: it must not go unnoticed.
+    const ringsAtMenu = Number(await board.getAttribute('data-rings'));
+    await fetch(`${API}api/orders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: linkOf(5).split('/').pop(), lines: [{ itemId: toast.id, qty: 1 }] }) });
+    await c.getByTestId('note-order').waitFor({ timeout: 8000 });
+    ok(Number(await board.getAttribute('data-rings')) > ringsAtMenu && (await c.getByRole('tab', { name: /الطلبات/ }).innerText()).includes('1'), 'cashier: while in the menu, a new order still rings, pops up, and is counted on the Orders tab');
+    ok((await fetch(`${API}api/table?code=${linkOf(5).split('/').pop()}`).then((r) => r.json())).orders[0].total === 3300, 'the order was priced at what the cashier published');
+    // The tables' codes, from the cashier's screen.
+    await panel.getByRole('button', { name: 'رموز QR' }).click();
+    await c.waitForFunction(() => [...document.querySelectorAll('[data-testid="qr-card"]')].some((x) => /\/table\/1\/[a-z0-9]{10}$/.test(x.dataset.url || '')), null, { timeout: 8000 });
+    const cUrls = await c.getByTestId('qr-card').evaluateAll((els) => els.map((x) => x.dataset.url));
+    ok(cUrls.length === 13 && cUrls[1] === linkOf(1) && cUrls[12] === new12, 'cashier: sees and can print every table’s code, the same ones the owner has');
+    ok((await c.getByRole('button', { name: 'رمز جديد لهذه الطاولة' }).count()) === 0 && (await c.getByTestId('admin-link').count()) === 0 && (await panel.locator('input[dir="ltr"]').first().evaluate((x) => x.readOnly)), 'cashier: cannot give a table a new code, change the menu’s address, or see the admin link');
+    ok((await c.getByRole('button', { name: /تنزيل ملف الطباعة/ }).isEnabled()), 'cashier: the print file is offered');
+    await shot(c, 't16-cashier-codes.png');
+    // The owner changes a price from their own device; the cashier's screen takes it up by itself.
+    await o.reload({ waitUntil: 'load' });
+    await o.getByRole('button', { name: 'الأصناف' }).first().click();
+    await o.waitForTimeout(1200);
+    await setPrice(o, platter.name.ar, 77);
+    ok(await waitFor(async () => priceOf(await draftNow(), platter.id) === 77), 'owner: saves a price from their own device');
+    await panel.getByRole('button', { name: 'الأصناف' }).click();
+    const platterRow = c.locator('li', { hasText: platter.name.ar }).first();
+    ok(await waitFor(async () => /(^|\D)77(\D|$)/.test(await platterRow.innerText()), 16000), 'cashier: the owner’s new price shows on the cashier’s screen within seconds, without a reload');
+    // Two devices at the same moment: the cashier is typing a price when another device saves a different change.
+    await c.locator('li', { hasText: toast.name.ar }).first().getByRole('button', { name: 'تعديل' }).click();
+    const editing = c.getByRole('dialog');
+    await editing.getByText('السعر', { exact: true }).locator('..').locator('input').fill('34');
+    const before = await draftNow();
+    const theirs = JSON.parse(JSON.stringify(before));
+    theirs.items.find((i) => i.id === 'i-off-dynamite').price = 36;
+    theirs.updatedAt = Math.max(Date.now(), before.updatedAt + 1);
+    await fetch(`${API}api/draft`, { method: 'PUT', headers: { Authorization: `Bearer ${owner}`, 'Content-Type': 'application/json', 'X-Base-Updated': String(before.updatedAt) }, body: JSON.stringify(theirs) });
+    await editing.getByRole('button', { name: 'حفظ' }).first().click();
+    await c.getByTestId('save-conflict').waitFor({ timeout: 10000 });
+    const standing = await draftNow();
+    ok(priceOf(standing, 'i-off-dynamite') === 36 && priceOf(standing, platter.id) === 77 && priceOf(standing, toast.id) === 33, 'cashier: a change made on the older copy is not allowed to undo the other device’s: theirs stands, and the screen says another device saved first');
+    await c.getByTestId('save-conflict').getByRole('button', { name: 'فهمت' }).click();
+    await setPrice(c, toast.name.ar, 34);
+    ok(await waitFor(async () => { const m = await draftNow(); return priceOf(m, 'i-off-dynamite') === 36 && priceOf(m, platter.id) === 77 && priceOf(m, toast.id) === 34; }), 'cashier: made again on the newer copy, it is saved, and every change is there');
+    await c.getByRole('tab', { name: /الطلبات/ }).click();
+    await newCol.locator('[data-testid="order"][data-table="5"]').waitFor({ timeout: 6000 });
+    await newCol.locator('[data-testid="order"][data-table="5"]').getByRole('button', { name: 'رفض' }).click();
+    await c.getByRole('alertdialog').getByRole('button', { name: 'إلغاء الطلب' }).click();
+    await c.waitForFunction(() => !document.querySelector('[data-testid="order"][data-table="5"]'), null, { timeout: 6000 });
+    ok(true, 'cashier: back on Orders, the order that arrived meanwhile is there, and a new order can still be turned down');
+
     // ============================================================ a payment that needs the owner's eye
     // Table 4 orders and opens a payment page; the cashier declines the order while the payment
     // company cannot be reached to close that page; the guest pays it anyway.
-    const code4 = linkOf(4).split('-').pop();
+    const code4 = linkOf(4).split('/').pop();
     const first4 = MENU.items.find((i) => i.id === 'i-avocado-toast');
     await fetch(`${API}api/orders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code4, lines: [{ itemId: first4.id, qty: 1 }] }) });
     await fetch(`${API}api/pay`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: BASE.replace(/\/$/, '') }, body: JSON.stringify({ code: code4 }) });
     const s4 = fake.last();
+    const paid4 = (await (await fetch(`${API}api/table?code=${code4}`)).json()).orders[0].total / 100;
     ok(s4.title.includes('Table 4') && s4.success_url.startsWith(BASE), 'a payment page is open for table 4, returning to this site');
     fake.knobs.failExpire = true;
     const card4 = newCol.locator('[data-testid="order"][data-table="4"]');
@@ -398,7 +478,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     fake.knobs.failExpire = false;
     const alert4 = c.getByTestId('pay-alert');
     await alert4.waitFor({ timeout: 8000 });
-    ok((await alert4.getAttribute('data-kind')) === 'refund' && (await alert4.innerText()).includes('طاولة 4') && num(await alert4.innerText().then((t) => t.split('الجوال')[1])) === first4.price, 'cashier: told in red that table 4 paid for an order that was declined, and how much to give back');
+    ok((await alert4.getAttribute('data-kind')) === 'refund' && (await alert4.innerText()).includes('طاولة 4') && num(await alert4.innerText().then((t) => t.split('الجوال')[1])) === paid4, 'cashier: told in red that table 4 paid for an order that was declined, and how much to give back');
     await shot(c, 't14-cashier-refund-alert.png');
     await alert4.getByRole('button', { name: 'تم الاطلاع' }).click();
     ok((await c.getByTestId('pay-alert').count()) === 0, 'cashier: the notice goes once someone says they have seen it');
@@ -436,8 +516,19 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     ok((await c.evaluate(() => localStorage.getItem('offcafe.cashierCode'))) === null, 'cashier: locking the screen forgets the token on this iPad');
 
     // ============================================================ the owner's own device opens the cashier screen without typing
-    await go(o, BASE + '#cashier');
+    await fetch(`${API}api/orders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: linkOf(6).split('/').pop(), lines: [{ itemId: 'i-off-dynamite', qty: 1, choices: { 'g-protein': ['o-chicken'] } }] }) });
+    await go(o, BASE + 'cashier');
     await o.getByTestId('cashier').waitFor({ timeout: 8000 });
+    const bill6 = o.locator('[data-testid="bill"][data-table="6"]');
+    await bill6.waitFor({ timeout: 8000 });
+    ok((await o.getByTestId('cashier').getAttribute('data-role')) === 'owner' && (await bill6.getByRole('button', { name: 'إلغاء الفاتورة' }).count()) === 1, 'owner: on the cashier screen the owner, and only the owner, can strike a bill off');
+    await bill6.getByRole('button', { name: 'إلغاء الفاتورة' }).click();
+    await o.getByRole('alertdialog').getByRole('button', { name: 'إلغاء الفاتورة' }).click();
+    await o.waitForFunction(() => !document.querySelector('[data-testid="bill"][data-table="6"]'), null, { timeout: 8000 });
+    ok(true, 'owner: strikes table 6’s bill off');
+    const adminPage = await octx.newPage(); watch(adminPage, 'owner-admin-link');
+    await go(adminPage, BASE + 'admin');
+    ok(adminPage.url() === BASE + '#admin', 'owner: the admin link (…/admin) leads to the admin panel');
     ok((await o.getByTestId('cashier-gate').count()) === 0, 'owner: the owner’s device opens the cashier screen with the key it already holds');
 
     ok(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 5).join(' | ') : ''}`);

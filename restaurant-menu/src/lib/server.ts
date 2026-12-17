@@ -48,9 +48,16 @@ const kept = (name: string) => ({
 export const ownerKey = kept(KEY);
 /** The cashier screen's code, on the device at the till. */
 export const cashierCode = kept(STAFF_KEY);
+/**
+ * What this device signs its changes to the menu with: the owner's key where there is one, else
+ * the cashier's (which may change dishes and prices, not settings).
+ */
+export const editKey = () => ownerKey.get() || cashierCode.get();
+/** Forget whichever of the two the server just refused. */
+export const forgetEditKey = () => (ownerKey.get() ? ownerKey.clear() : cashierCode.clear());
 
 /** What went wrong, for the panel to put into words. */
-export type ServerError = 'key_needed' | 'key_wrong' | 'rate_limited' | 'too_large' | 'bad_menu' | 'not_allowed' | 'server';
+export type ServerError = 'key_needed' | 'key_wrong' | 'rate_limited' | 'too_large' | 'bad_menu' | 'not_allowed' | 'stale' | 'server';
 const fail = (code: ServerError): never => {
   throw { code };
 };
@@ -126,7 +133,24 @@ export async function uploadPhoto(key: string, blob: Blob): Promise<string> {
   return typeof url === 'string' && url ? url : fail('server');
 }
 
-/** The owner's working copy as the server holds it, or null when it has none yet. */
+/**
+ * Whether the server's working copy is still the one with this tag (from draftTag). Asked every
+ * few seconds by an open panel, so the answer "yes" is made small.
+ */
+let lastDraftTag = '';
+export async function draftUnchanged(key: string): Promise<boolean> {
+  if (!lastDraftTag) return false;
+  try {
+    const res = await fetch('./api/draft', { headers: { ...auth(key), 'If-None-Match': lastDraftTag }, cache: 'no-store' });
+    if (res.status === 304) return true;
+    if (res.status === 401 || res.status === 403) return fail('key_wrong');
+    return false;
+  } catch (e) {
+    return (e as { code?: ServerError })?.code ? Promise.reject(e) : true; // offline: nothing to take now
+  }
+}
+
+/** The working copy as the server holds it, or null when it has none yet. */
 export async function getDraft(key: string): Promise<unknown | null> {
   let res: Response;
   try {
@@ -136,36 +160,38 @@ export async function getDraft(key: string): Promise<unknown | null> {
   }
   if (res.status === 204) return null;
   if (!res.ok) return fail(codeOf(res.status));
+  lastDraftTag = res.headers.get('ETag') ?? '';
   return res.json();
 }
 
-/** Save the owner's working copy on the server. Guests do not see it until it is published. */
-export async function putDraft(key: string, menu: MenuData): Promise<void> {
+/**
+ * Save or publish a menu. `base` is the date of the server copy this one was made from: if the
+ * server holds a newer one by now (another device saved), it refuses with 'stale' rather than
+ * let this save undo that work.
+ */
+async function putMenuAt(path: string, key: string, menu: MenuData, base: number): Promise<void> {
   let res: Response;
   try {
-    res = await fetch('./api/draft', { method: 'PUT', headers: { ...auth(key), 'Content-Type': 'application/json' }, body: JSON.stringify(menu) });
+    res = await fetch(path, { method: 'PUT', headers: { ...auth(key), 'Content-Type': 'application/json', 'X-Base-Updated': String(base) }, body: JSON.stringify(menu) });
   } catch {
     return fail('server');
   }
-  if (!res.ok) fail(codeOf(res.status));
+  if (!res.ok) fail(res.status === 409 ? 'stale' : codeOf(res.status));
 }
 
+/** Save the working copy on the server. Guests do not see it until it is published. */
+export const putDraft = (key: string, menu: MenuData, base: number) => putMenuAt('./api/draft', key, menu, base);
+
 /** Make this menu the one guests see. */
-export async function putMenu(key: string, menu: MenuData): Promise<void> {
-  let res: Response;
-  try {
-    res = await fetch('./api/menu', { method: 'PUT', headers: { ...auth(key), 'Content-Type': 'application/json' }, body: JSON.stringify(menu) });
-  } catch {
-    return fail('server');
-  }
-  if (!res.ok) fail(codeOf(res.status));
-}
+export const putMenu = (key: string, menu: MenuData, base: number) => putMenuAt('./api/menu', key, menu, base);
 
 // ---------------------------------------------------------------- the cashier screen
 
 /** Every order the cashier should see now: waiting, being prepared, on the tables, and just paid. */
 export interface Board {
   version: number;
+  /** Who is looking: the owner may strike bills and accepted orders off, the cashier may not. */
+  role?: Role;
   /** The server's clock, to tell how long an order has waited whatever this device's clock says. */
   now: number;
   /** Guests can send orders from their tables right now. */

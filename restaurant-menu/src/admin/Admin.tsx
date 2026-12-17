@@ -232,19 +232,34 @@ function OwnerKey({ wrong, publishing, onOk, onNo }: { wrong: boolean; publishin
   );
 }
 
-function Panel({ onLock }: { onLock: () => void }) {
-  const { saveState, undo, canUndo, data, mode, server, seekServer, serverSync, syncServer, publish, unpublished } = useData();
+/**
+ * The panel. `staff`: inside the cashier screen, signed with the cashier's code: dishes, prices
+ * and the tables' codes, without the café's settings and the backup; `onDenied` when the server
+ * no longer takes that code.
+ */
+export function Panel({ onLock, staff = false, onDenied }: { onLock?: () => void; staff?: boolean; onDenied?: () => void }) {
+  const { saveState, undo, canUndo, data, mode, server, seekServer, serverSync, syncServer, serverRole, refreshServer, conflictAt, publish, unpublished } = useData();
   const [keyAsk, setKeyAsk] = useState<'' | 'ask' | 'wrong'>('');
   /** What entering the key should lead to: the publish that asked for it, or just saving on the server. */
   const [keyFor, setKeyFor] = useState<'publish' | 'save'>('save');
   useEffect(() => seekServer(), [seekServer]);
+  // Another device (the owner's phone, the cashier's tablet) may have saved since this one last looked:
+  // its copy is taken when the panel opens and every ten seconds, as long as nothing here is unsaved.
+  useEffect(() => {
+    refreshServer();
+    const id = window.setInterval(() => document.visibilityState === 'visible' && refreshServer(), 10_000);
+    return () => window.clearInterval(id);
+  }, [refreshServer]);
   // On the owner's server, a device without the key is asked for it once when the panel opens.
   useEffect(() => {
-    if (!server || ownerKey.get() || session.get<boolean>('keyAsked', false)) return;
+    if (staff || !server || ownerKey.get() || session.get<boolean>('keyAsked', false)) return;
     session.set('keyAsked', true);
     setKeyFor('save');
     setKeyAsk('ask');
-  }, [server]);
+  }, [server, staff]);
+  /** Signed with the cashier's code: no settings, no backup. */
+  const limited = staff || serverRole === 'staff';
+  const [conflictSeen, setConflictSeen] = useState(0);
   const { sample } = useAI();
   const a = useA();
   const { lang, toggle } = useLang();
@@ -281,12 +296,13 @@ function Panel({ onLock }: { onLock: () => void }) {
       const c = errCode(e);
       if (c === 'key_needed' || c === 'key_wrong') {
         setPubState('');
+        if (staff) return onDenied?.();
         setKeyFor('publish');
         setKeyAsk(c === 'key_wrong' ? 'wrong' : 'ask');
         return;
       }
       setPubState(
-        c === 'conflict'
+        c === 'conflict' || c === 'stale'
           ? ''
           : c === 'not_writer' || c === 'not_granted'
             ? a('النشر متاح لمالك الحساب فقط.', 'Only the account owner can publish.')
@@ -304,10 +320,10 @@ function Panel({ onLock }: { onLock: () => void }) {
     { id: 'categories', label: a('الأقسام', 'Categories') },
     { id: 'menus', label: a('القوائم', 'Menus') },
     { id: 'modifiers', label: a('الإضافات', 'Add-ons') },
-    { id: 'ai', label: a('✨ الذكاء الاصطناعي', '✨ AI'), hidden: !__CLOUD__ || !sample },
-    { id: 'settings', label: a('الإعدادات', 'Settings') },
+    { id: 'ai', label: a('✨ الذكاء الاصطناعي', '✨ AI'), hidden: !__CLOUD__ || !sample || limited },
+    { id: 'settings', label: a('الإعدادات', 'Settings'), hidden: limited },
     { id: 'qr', label: a('رموز QR', 'QR codes') },
-    { id: 'backup', label: cloud ? a('الحفظ والنسخ', 'Saving & backup') : a('النسخ الاحتياطي', 'Backup') },
+    { id: 'backup', label: cloud ? a('الحفظ والنسخ', 'Saving & backup') : a('النسخ الاحتياطي', 'Backup'), hidden: limited },
   ];
   const current = tabs.find((t) => t.id === tab && !t.hidden) ? tab : 'items';
   const body: Record<Tab, ReactNode> = {
@@ -339,15 +355,17 @@ function Panel({ onLock }: { onLock: () => void }) {
     );
 
   return (
-    <div className="min-h-dvh bg-page">
-      <header className="no-print safe-t sticky top-0 z-30 border-b border-line bg-white">
+    <div className={staff ? 'bg-page' : 'min-h-dvh bg-page'} data-testid="menu-panel" data-role={limited ? 'staff' : 'owner'}>
+      <header className={`no-print sticky top-0 z-30 border-b border-line bg-white ${staff ? '' : 'safe-t'}`}>
         <div className="mx-auto flex max-w-[1240px] items-center gap-2 px-4 py-3 sm:px-6">
-          <a href="#" className="flex h-11 items-center gap-2 rounded-full border border-line px-4 text-[15px]">
-            <Back size={17} />
-            <span className="hidden sm:inline">{a('المنيو', 'Menu')}</span>
-          </a>
+          {!staff && (
+            <a href="#" className="flex h-11 items-center gap-2 rounded-full border border-line px-4 text-[15px]">
+              <Back size={17} />
+              <span className="hidden sm:inline">{a('المنيو', 'Menu')}</span>
+            </a>
+          )}
           <h1 className="flex min-w-0 flex-1 items-center gap-2 truncate text-[18px] font-semibold">
-            {a('لوحة الإدارة', 'Admin')}
+            {staff ? a('المنيو والرموز', 'Menu and codes') : a('لوحة الإدارة', 'Admin')}
             {cloud && (
               <span className="hidden items-center gap-1 rounded-full bg-brand-soft px-2.5 py-0.5 text-[12px] font-medium text-brand md:inline-flex">
                 <ShieldCheck size={13} />
@@ -375,12 +393,16 @@ function Panel({ onLock }: { onLock: () => void }) {
             </button>
           )}
           {__CLOUD__ && cloud && <claude-share style={{ '--claude-height': '44px', '--claude-radius': '999px' } as CSSProperties} />}
-          <button type="button" onClick={toggle} aria-label="language" className="grid h-11 w-11 place-items-center rounded-full border border-line">
-            <Globe size={18} />
-          </button>
-          <button type="button" onClick={onLock} aria-label={a('قفل', 'Lock')} className="grid h-11 w-11 place-items-center rounded-full bg-ink text-white">
-            <Lock size={17} />
-          </button>
+          {!staff && (
+            <>
+              <button type="button" onClick={toggle} aria-label="language" className="grid h-11 w-11 place-items-center rounded-full border border-line">
+                <Globe size={18} />
+              </button>
+              <button type="button" onClick={onLock} aria-label={a('قفل', 'Lock')} className="grid h-11 w-11 place-items-center rounded-full bg-ink text-white">
+                <Lock size={17} />
+              </button>
+            </>
+          )}
         </div>
         <nav className="no-scrollbar mx-auto flex max-w-[1240px] gap-1 overflow-x-auto px-2 sm:px-4">
           {tabs
@@ -415,6 +437,21 @@ function Panel({ onLock }: { onLock: () => void }) {
             </span>
             <button type="button" onClick={() => setAsk(true)} className="h-9 rounded-full bg-[#6b4e00] px-4 text-[13px] font-medium text-white">
               {a('انشر الآن', 'Publish now')}
+            </button>
+          </div>
+        </div>
+      )}
+      {conflictAt > conflictSeen && (
+        <div className="no-print border-b border-[#f3c4bd] bg-[#fde7e4]" role="alert" data-testid="save-conflict">
+          <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-3 px-4 py-2.5 text-[14px] text-[#8c1d18] sm:px-6">
+            <span className="min-w-0 flex-1">
+              {a(
+                'جهاز آخر عدّل المنيو قبل أن يُحفظ آخر تعديل لك هنا. أُخذت نسخته حتى لا يُمسح عمله؛ راجع المنيو وأعد تعديلك إن لزم.',
+                'Another device changed the menu before your last change here was saved. Its copy was taken so that its work is not undone; look the menu over and make your change again if it is still needed.',
+              )}
+            </span>
+            <button type="button" onClick={() => setConflictSeen(conflictAt)} className="h-9 rounded-full border border-[#8c1d18]/40 px-4 text-[13px] font-medium">
+              {a('فهمت', 'Understood')}
             </button>
           </div>
         </div>

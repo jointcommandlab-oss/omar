@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 // QR codes are drawn here, in the page: nothing is sent to an outside service.
-import { CheckCircle2, Download, FileDown, Loader2, LockKeyhole, Printer, RefreshCw, Send, Store } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Download, FileDown, Loader2, LockKeyhole, Printer, RefreshCw, Send, Settings2, Store } from 'lucide-react';
 import { useData } from '../lib/store';
 import { useA } from '../lib/i18n';
 import { publicSite, use, type ShareState, type UiCap } from '../lib/claude';
 import { cardPng, qrPath, sheetPdf, type QrCard } from '../lib/qr';
 import { saveFile } from '../lib/save';
-import { ownerKey, renewTableCode, tableCodes, type TableCode } from '../lib/server';
+import { editKey, renewTableCode, tableCodes, type TableCode } from '../lib/server';
 import { Confirm } from '../components/ui';
 import { Card, Field, inputCls, NumberInput } from './fields';
 
@@ -51,7 +51,9 @@ function useShareState(on: boolean) {
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'menu';
 
 export default function QrTab() {
-  const { data, update, mode, server, serverSync, unpublished, published } = useData();
+  const { data, update, mode, server, serverSync, serverRole, unpublished, published } = useData();
+  /** Signed with the cashier's code: prints the codes, but the address and new codes are the owner's. */
+  const limited = serverRole === 'staff';
   const a = useA();
   const cloud = __CLOUD__ && mode === 'cloud';
   const share = useShareState(cloud);
@@ -84,7 +86,7 @@ export default function QrTab() {
     if (!ordering) return;
     let on = true;
     const id = window.setTimeout(() => {
-      tableCodes(ownerKey.get(), upTo, address || `${location.origin}${location.pathname}`)
+      tableCodes(editKey(), upTo, address || `${location.origin}${location.pathname}`)
         .then((list) => on && (keep(list), setCodesErr(false)))
         .catch(() => on && setCodesErr(true));
     }, 350);
@@ -94,12 +96,26 @@ export default function QrTab() {
     };
   }, [ordering, upTo, address]);
 
+  /** On the owner's server each screen has a link of its own: …/table/7/<code>, …/cashier, …/admin. */
+  const own = (what: string) => `${address.endsWith('/') ? address : `${address}/`}${what}`;
   const url = (table?: number) => {
     const u = address;
     if (!u) return '';
-    // #table-7 survives every host, Claude's links included.
     const code = table ? codes?.get(table) : undefined;
-    return table ? `${u}#table-${table}${code ? `-${code}` : ''}` : u;
+    if (!table) return u;
+    if (server) return own(`table/${table}${code ? `/${code}` : ''}`);
+    // #table-7 survives every host, Claude's links included.
+    return `${u}#table-${table}${code ? `-${code}` : ''}`;
+  };
+  const [copied, setCopied] = useState('');
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(text);
+      window.setTimeout(() => setCopied((c) => (c === text ? '' : c)), 1800);
+    } catch {
+      /* no clipboard here (plain http): the link is on the screen to be selected by hand */
+    }
   };
   const tables: (number | undefined)[] = [];
   if (general) tables.push(undefined);
@@ -181,10 +197,15 @@ export default function QrTab() {
                   'This is the menu’s link on Claude. Each table gets a code that opens the menu with its table number already set, plus a general code without a table.',
                 )
               : server
-                ? a(
-                    'هذا رابط المنيو على سيرفرك، مكتوب تلقائياً (غيّره إذا ربطت اسم نطاق). كل طاولة تحصل على رمز يفتح المنيو ورقم الطاولة مكتوب في الطلب تلقائياً.',
-                    'This is the menu’s address on your server, filled in for you (change it once you point a domain at it). Each table gets a code that opens the menu with its table number already set.',
-                  )
+                ? limited
+                  ? a(
+                      'لكل طاولة رابط خاص بها ينتهي برقمها ورمزها، ويفتح المنيو ورقم الطاولة مكتوب في الطلب تلقائياً. رابط المنيو نفسه يغيّره المالك من رابط الإدارة.',
+                      'Each table has a link of its own, ending in its number and its code, that opens the menu with the table already set. The menu’s own address is changed by the owner, from the admin link.',
+                    )
+                  : a(
+                      'هذا رابط المنيو على سيرفرك، مكتوب تلقائياً (غيّره إذا ربطت اسم نطاق). لكل طاولة رابط خاص بها ينتهي برقمها ورمزها، ويفتح المنيو ورقم الطاولة مكتوب في الطلب تلقائياً.',
+                      'This is the menu’s address on your server, filled in for you (change it once you point a domain at it). Each table has a link of its own, ending in its number and its code, that opens the menu with the table already set.',
+                    )
                 : a(
                     'بعد نشر المنيو على موقعك، اكتب رابطه هنا. كل طاولة تحصل على رمز يفتح المنيو ورقم الطاولة مكتوب في الطلب تلقائياً.',
                     'Once the menu is online, enter its address here. Each table gets a code that opens the menu with its table number already set.',
@@ -194,7 +215,15 @@ export default function QrTab() {
             label={a('رابط المنيو', 'Menu address')}
             hint={cloud ? a('إذا أعطاك زر «مشاركة» رابطاً مختلفاً عند النسخ، الصقه هنا.', 'If Share gives you a different link when you copy it, paste it here.') : undefined}
           >
-            <input className={inputCls} dir="ltr" value={base} onChange={(e) => setBase(e.target.value)} placeholder={__CLOUD__ && cloud ? 'https://claude.ai/artifact/…' : 'https://menu.yourplace.ae'} />
+            <input
+              className={inputCls}
+              dir="ltr"
+              value={base}
+              readOnly={limited}
+              title={limited ? a('يغيّره المالك من رابط الإدارة', 'The owner changes this from the admin link') : undefined}
+              onChange={(e) => !limited && setBase(e.target.value)}
+              placeholder={__CLOUD__ && cloud ? 'https://claude.ai/artifact/…' : 'https://menu.yourplace.ae'}
+            />
           </Field>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Field label={a('من طاولة', 'From table')}>
@@ -268,22 +297,35 @@ export default function QrTab() {
         </Card>
 
         {server && (
-          <Card title={a('شاشة الكاشير', 'Cashier screen')}>
+          <Card title={a('روابط الشاشات', 'The screens’ links')}>
             <p className="text-[15px] leading-relaxed text-muted">
               {a(
-                'افتح هذا الرابط على آيباد الكاشير واكتب رمز الكاشير مرة واحدة. كل طلب يؤكده زبون من طاولته يظهر هناك فوراً مع جرس تنبيه، ومنها تُقبل الطلبات وتُغلق الفواتير.',
-                'Open this link on the iPad at the till and enter the cashier code once. Every order a guest confirms at their table appears there at once with a bell; orders are accepted and bills closed from it.',
+                'لكل شاشة رابط مستقل. رابط الكاشير يُفتح على آيباد الكاشير برمز الكاشير: تصل إليه طلبات الطاولات مع جرس، ومنه تُطبع الرموز ويُعدَّل المنيو والأسعار. رابط الإدارة لك وحدك بمفتاح المالك: الإعدادات وكل شيء آخر.',
+                'Each screen has a link of its own. The cashier link opens on the iPad at the till with the cashier code: the tables’ orders arrive there with a bell, and the codes are printed and the menu and prices changed from it. The admin link is yours alone, with the owner key: the settings and everything else.',
               )}
             </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <code dir="ltr" data-testid="cashier-link" className="min-w-0 flex-1 basis-[220px] truncate rounded-xl bg-page px-3 py-3 text-[14px]">
-                {(url() || `${location.origin}${location.pathname}`).replace(/#.*$/, '')}#cashier
-              </code>
-              <a href="#cashier" className="flex h-12 items-center gap-2 rounded-full bg-ink px-5 text-white">
-                <Store size={18} />
-                {a('فتح شاشة الكاشير', 'Open the cashier screen')}
-              </a>
-            </div>
+            {[
+              { id: 'cashier', Icon: Store, name: a('الكاشير', 'Cashier'), link: own('cashier'), go: '#cashier' },
+              ...(limited ? [] : [{ id: 'admin', Icon: Settings2, name: a('الإدارة', 'Admin'), link: own('admin'), go: '#admin' }]),
+            ].map(({ id, Icon, name, link, go }) => (
+              <div key={id} className="flex flex-wrap items-center gap-2">
+                <span className="flex w-24 shrink-0 items-center gap-2 text-[15px] font-medium">
+                  <Icon size={17} className="text-brand" />
+                  {name}
+                </span>
+                <code dir="ltr" data-testid={`${id}-link`} className="min-w-0 flex-1 basis-[220px] select-all truncate rounded-xl bg-page px-3 py-3 text-[14px]">
+                  {link}
+                </code>
+                <button type="button" onClick={() => copy(link)} aria-label={`${a('نسخ رابط', 'Copy the link of')} ${name}`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line text-brand">
+                  {copied === link ? <Check size={17} /> : <Copy size={17} />}
+                </button>
+                {id === 'cashier' && !limited && (
+                  <a href={go} className="flex h-11 shrink-0 items-center rounded-full bg-ink px-4 text-[14px] text-white">
+                    {a('فتح', 'Open')}
+                  </a>
+                )}
+              </div>
+            ))}
             <p className="text-[13px] text-muted">
               {a('رمز الكاشير محفوظ على السيرفر ويظهر بالأمر:', 'The cashier code is kept on the server; this command shows it:')}{' '}
               <code dir="ltr" className="rounded bg-page px-1.5 py-0.5 text-[12px] text-ink">
@@ -319,7 +361,19 @@ export default function QrTab() {
                 {busy.endsWith(`${n ? `table-${n}` : 'menu'}.png`) ? <Loader2 size={15} className="animate-spin" /> : <Download size={15} />}
                 {a('صورة', 'Picture')}
               </button>
-              {n !== undefined && codes?.has(n) && (
+              {server && (
+                <button
+                  type="button"
+                  onClick={() => copy(url(n))}
+                  dir="ltr"
+                  title={a('نسخ الرابط', 'Copy the link')}
+                  className="no-print mx-auto mt-2 flex max-w-full items-center gap-1.5 rounded-lg bg-page px-2 py-1.5 text-[11px] leading-tight text-muted"
+                >
+                  {copied === url(n) ? <Check size={12} className="shrink-0 text-[#17603a]" /> : <Copy size={12} className="shrink-0" />}
+                  <span className="min-w-0 break-all text-start">{url(n).replace(/^https?:\/\//, '')}</span>
+                </button>
+              )}
+              {n !== undefined && codes?.has(n) && !limited && (
                 <button type="button" onClick={() => setRenew(n)} className="no-print mx-auto mt-1 flex h-9 items-center gap-1.5 px-3 text-[12px] text-muted">
                   <RefreshCw size={12} />
                   {a('رمز جديد لهذه الطاولة', 'New code for this table')}
@@ -341,7 +395,7 @@ export default function QrTab() {
           onYes={() => {
             const n = renew;
             setRenew(null);
-            renewTableCode(ownerKey.get(), n)
+            renewTableCode(editKey(), n)
               .then(keep)
               .catch(() => setCodesErr(true));
           }}

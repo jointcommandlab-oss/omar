@@ -131,18 +131,18 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   ok((await api('/api/staff/orders', { ip: freshIp() })).status === 401, 'the board is closed without a key');
   ok((await api('/api/staff/orders', { key: staffTok })).status === 200, 'the board opens with the cashier token');
   ok((await api('/api/staff/orders', { key: owner })).status === 200, 'the board opens with the owner key too');
-  ok((await api('/api/draft', { key: staffTok })).status === 403, 'the cashier token cannot read the owner’s working copy');
-  ok((await api('/api/menu', { method: 'PUT', key: staffTok, body: MENU })).status === 403, 'the cashier token cannot publish a menu');
-  ok((await api('/api/tables', { key: code })).status === 403, 'the cashier code cannot read the tables’ codes');
+  ok((await api('/api/draft', { ip: freshIp() })).status === 401 && (await api('/api/tables', { ip: freshIp() })).status === 401, 'the working copy and the tables’ codes are closed without a key');
 
   // ------------------------------------------------------------ tables and their codes
   let t = await api('/api/tables', { method: 'POST', key: ownerTok, body: { upTo: 24, base: `${BASE}/` } });
   const codes = new Map((t.data?.tables || []).map((x) => [x.n, x.code]));
+  const C = (n) => codes.get(n);
   ok(t.status === 200 && codes.size === 24 && [...codes.values()].every((c) => /^[a-z0-9]{10}$/.test(c)) && new Set(codes.values()).size === 24, 'the owner gets a code of ten characters for each of 24 tables, all different');
   t = await api('/api/tables', { method: 'POST', key: ownerTok, body: { upTo: 24, base: `${BASE}/` } });
   ok(t.data.tables.every((x) => codes.get(x.n) === x.code), 'asking again keeps the codes (printed QR codes stay valid)');
   ok((await api('/api/tables', { method: 'POST', key: ownerTok, body: { upTo: 9999 } })).status === 422, 'a silly number of tables is refused');
-  const C = (n) => codes.get(n);
+  ok((await api('/api/tables', { key: staffTok })).data.tables.length === 24, 'the cashier may read the tables’ codes, to print them');
+  ok((await api('/api/tables/3/code', { method: 'POST', key: staffTok, body: {} })).status === 403 && (await api('/api/tables', { key: ownerTok })).data.tables.find((x) => x.n === 3).code === C(3), 'but a new code for a table is the owner’s alone');
   ok((await api('/api/table?code=zzzzzzzzzz', { ip: freshIp() })).status === 404, 'a code that belongs to no table: not found');
   ok((await api('/api/table?code=' + encodeURIComponent("' OR 1=1 --"), { ip: freshIp() })).status === 404, 'a code that is not a code: not found');
 
@@ -319,11 +319,19 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   ok((await api('/api/table?code=' + C(5))).data.orders[0].paidBy === 'card', 'closed by card at the till (with the owner key this time)');
   const id8 = await order(8);
   await order(8);
-  c = await close(8, 'void');
+  ok((await close(8, 'void')).status === 403 && (await dueOf(8)) === 6000, 'the cashier cannot strike a bill off: it stays as it is');
+  await move(id8, 'preparing');
+  ok((await move(id8, 'cancelled')).status === 403 && (await move(id8, 'served')).status === 200, 'nor take an accepted order off it; the kitchen goes on');
+  const b8 = (await api('/api/staff/orders', { key: staffTok })).data;
+  ok(b8.role === 'staff' && (await api('/api/staff/orders', { key: ownerTok })).data.role === 'owner', 'the board says who is looking, so the screen shows each only what they may do');
+  c = await close(8, 'void', ownerTok);
   st = (await api('/api/table?code=' + C(8))).data;
   b = (await api('/api/staff/orders', { key: staffTok })).data;
   ok(c.data.count === 2 && st.due === 0 && b.orders.filter((x) => x.table === 8).every((x) => x.status === 'cancelled' && !x.paidAt), 'voiding a bill cancels its unpaid orders; nothing is marked paid');
-  ok((await move(id8, 'preparing')).status === 409, 'a cancelled order stays cancelled');
+  ok((await move(id8, 'served')).status === 409 && (await move(id8, 'preparing')).status === 409, 'a cancelled order stays cancelled');
+  const id8b = await order(8);
+  await move(id8b, 'preparing');
+  ok((await move(id8b, 'cancelled', ownerTok)).status === 200, 'the owner can take an accepted order off a bill');
 
   // ------------------------------------------------------------ cancelling an order closes the page that included it
   const id9 = await order(9);
@@ -409,8 +417,8 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   o = await api('/api/orders', { method: 'POST', body: { code: C(11), lines: [{ itemId: 'i-avocado-toast', qty: 1 }] } });
   ok(o.status === 429, 'a table with eight orders nobody accepted yet cannot pile up more');
   ok((await api('/api/orders', { method: 'POST', body: { code: C(12), lines: [{ itemId: 'i-avocado-toast', qty: 1 }] } })).status === 201, 'another table, same address (the café’s Wi-Fi), orders freely');
-  await close(11, 'void');
-  await close(12, 'void');
+  await close(11, 'void', ownerTok);
+  await close(12, 'void', ownerTok);
   const guessIp = '10.7.7.7';
   let slowed = 0;
   for (let i = 0; i < 50; i++) if ((await api('/api/orders', { method: 'POST', body: { code: `wrong${String(i).padStart(5, '0')}`, lines: [{ itemId: 'i-avocado-toast', qty: 1 }] }, ip: guessIp })).status === 429) slowed++;
@@ -425,7 +433,7 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   ok((await api('/api/staff/orders', { key: staffTok, ip: lockIp })).status === 200, 'but the cashier screen, which holds a token, keeps working from that same address');
   ok((await api('/api/staff/orders', { key: 'TK' + '0'.repeat(40), ip: lockIp })).status === 429, 'a made-up token gets nowhere');
   ok((await api('/api/table?code=' + C(1), { ip: lockIp })).status === 200 && (await api('/api/orders', { method: 'POST', body: { code: C(12), lines: [{ itemId: 'i-avocado-toast', qty: 1 }] }, ip: lockIp })).status === 201, 'guests at their tables are not affected by it either');
-  await close(12, 'void');
+  await close(12, 'void', ownerTok);
 
   // ------------------------------------------------------------ the menu changes: sold out, browsing only
   const m2 = JSON.parse(JSON.stringify(MENU));
@@ -446,12 +454,71 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   ok((await dueOf(3)) === 7000 && (await page(3)).amount_total === 7000, 'but a bill already open can still be paid');
   await api('/api/menu', { method: 'PUT', key: ownerTok, body: { ...MENU, updatedAt: Date.now() } });
 
+  // ------------------------------------------------------------ the cashier and the menu
+  const putAt = (pth, key, body, base) => api(pth, { method: 'PUT', key, body, headers: base === undefined ? {} : { 'X-Base-Updated': String(base) } });
+  const stored = async (pth = '/api/draft', key = ownerTok) => (await api(pth, { key })).data;
+  let cur = await stored();
+  const priced = (m, id) => m.items.find((i) => i.id === id).price;
+  const edit = (m, fn) => { const x = JSON.parse(JSON.stringify(m)); fn(x); x.updatedAt = Math.max(Date.now(), m.updatedAt + 1); return x; };
+  // The cashier raises a price and tries to rename the café in the same save.
+  let mine = edit(cur, (x) => { x.items.find((i) => i.id === 'i-off-dynamite').price = 39; x.settings.name = { ar: 'مقهى آخر', en: 'ANOTHER CAFE' }; x.settings.orderMode = 'browse'; });
+  ok((await putAt('/api/draft', staffTok, mine, cur.updatedAt)).status === 200, 'the cashier saves a change to the menu');
+  let after = await stored('/api/draft', staffTok);
+  ok(priced(after, 'i-off-dynamite') === 39 && after.settings.name.en === cur.settings.name.en && after.settings.orderMode === 'order', 'the price is saved; the café’s settings in the same save are left as they were');
+  ok(priced((await api('/menu.json')).data, 'i-off-dynamite') === 35, 'guests still see the old price until it is published');
+  ok((await putAt('/api/menu', staffTok, mine, mine.updatedAt)).status === 200, 'the cashier publishes');
+  const pubNow = (await api('/menu.json')).data;
+  ok(priced(pubNow, 'i-off-dynamite') === 39 && pubNow.settings.name.en === cur.settings.name.en && pubNow.settings.orderMode === 'order', 'guests see the new price, and the settings they had');
+  o = await api('/api/orders', { method: 'POST', body: { code: C(21), lines: [{ itemId: 'i-off-dynamite', qty: 1, choices: { 'g-protein': ['o-chicken'] } }] } });
+  ok(o.status === 201 && o.data.total === 3900, 'and the next order is priced at it');
+  // The cashier takes a dish off the menu and adds one.
+  cur = await stored();
+  mine = edit(cur, (x) => { x.items = x.items.filter((i) => i.id !== 'i-breakfast-platter'); x.items.push({ ...x.items[0], id: 'i-new-by-cashier', name: { ar: 'طبق اليوم', en: 'Dish of the Day' }, price: 44, modifierGroupIds: [] }); });
+  ok((await putAt('/api/menu', staffTok, mine, cur.updatedAt)).status === 200, 'the cashier removes a dish and adds one, and publishes');
+  ok((await api('/api/orders', { method: 'POST', body: { code: C(21), lines: [{ itemId: 'i-breakfast-platter', qty: 1 }] } })).data.error === 'unavailable' && (await api('/api/orders', { method: 'POST', body: { code: C(21), lines: [{ itemId: 'i-new-by-cashier', qty: 1 }] } })).data.total === 4400, 'the removed dish can no longer be ordered, the new one can');
+  // The owner changes a setting without publishing; then the cashier publishes a price.
+  cur = await stored();
+  const owners = edit(cur, (x) => { x.settings.tagline = { ar: 'شعار جديد لم يُنشر', en: 'A new line, not published yet' }; });
+  ok((await putAt('/api/draft', ownerTok, owners, cur.updatedAt)).status === 200, 'the owner saves a change to the settings, without publishing it');
+  mine = edit(owners, (x) => { x.items.find((i) => i.id === 'i-off-dynamite').price = 41; x.settings.tagline = { ar: 'x', en: 'x' }; });
+  ok((await putAt('/api/menu', staffTok, mine, owners.updatedAt)).status === 200, 'the cashier publishes another price');
+  ok((await api('/menu.json')).data.settings.tagline.en !== 'A new line, not published yet' && priced((await api('/menu.json')).data, 'i-off-dynamite') === 41, 'guests get the price, not the owner’s unpublished setting');
+  ok((await stored()).settings.tagline.en === 'A new line, not published yet', 'and the owner’s working copy still holds that setting');
+  // Two devices: the one that saves from an old copy is refused rather than allowed to undo the other's work.
+  cur = await stored();
+  const first = edit(cur, (x) => { x.items.find((i) => i.id === 'i-off-dynamite').price = 42; });
+  ok((await putAt('/api/draft', ownerTok, first, cur.updatedAt)).status === 200, 'one device saves');
+  const late = edit(cur, (x) => { x.items.find((i) => i.id === 'i-new-by-cashier').price = 50; });
+  let refused = await putAt('/api/draft', staffTok, late, cur.updatedAt);
+  ok(refused.status === 409 && refused.data.error === 'stale' && refused.data.updatedAt === first.updatedAt && priced(await stored(), 'i-off-dynamite') === 42, 'another, still on the older copy, saves after it: refused, and the first one’s change stands');
+  refused = await putAt('/api/menu', staffTok, late, cur.updatedAt);
+  ok(refused.status === 409 && priced((await api('/menu.json')).data, 'i-off-dynamite') === 41, 'nor can it publish from that older copy');
+  const redo = edit(await stored(), (x) => { x.items.find((i) => i.id === 'i-new-by-cashier').price = 50; });
+  ok((await putAt('/api/draft', staffTok, redo, first.updatedAt)).status === 200 && priced(await stored(), 'i-off-dynamite') === 42 && priced(await stored(), 'i-new-by-cashier') === 50, 'after taking the newer copy it saves, and both changes are there');
+  ok((await putAt('/api/draft', ownerTok, edit(redo, () => undefined), undefined)).status === 200, '(a page from before this check, which names no copy, is still taken)');
+  await api('/api/menu', { method: 'PUT', key: ownerTok, body: { ...MENU, updatedAt: Date.now() + 5 } });
+
+  // ------------------------------------------------------------ links of their own
+  const hop = async (pth) => { const r = await fetch(BASE + pth, { redirect: 'manual' }); return `${r.status} ${r.headers.get('location')}`; };
+  ok((await hop('/admin')) === '302 ./#admin' && (await hop('/cashier')) === '302 ./#cashier' && (await hop('/cashier/')) === '302 ../#cashier', '/admin and /cashier lead to their screens');
+  ok((await hop(`/table/7/${C(7)}`)) === `302 ../../#table-7-${C(7)}` && (await hop('/table/12')) === '302 ../#table-12', 'each table has a link of its own, /table/7/<its code>');
+  const landed = await fetch(`${BASE}/table/7/${C(7)}`);
+  ok(landed.status === 200 && new URL(landed.url).pathname === '/' && (await landed.text()).includes('<title>'), 'followed, it ends at the menu’s page');
+  ok((await fetch(`${BASE}/table/7/../../menu.db`)).status === 404 && (await fetch(`${BASE}/table/x`)).status === 404 && (await fetch(`${BASE}/adminx`)).status === 404, 'nothing else answers under those names');
+
   // ------------------------------------------------------------ restart: nothing is lost; then the watcher
   await stop();
-  await start({ PAY_ASK_EVERY_MS: '700' });
+  await start({ PAY_ASK_EVERY_MS: '700', PUBLIC_URL: 'https://menu.example.test/' });
   st = (await api('/api/table?code=' + C(1))).data;
   ok(st.table === 1 && st.orders.length === 2 && st.orders.every((x) => x.paidBy === 'online'), 'after a restart: tables, codes, orders and payments are all there (the database)');
   ok((await api('/api/staff/orders', { key: staffTok })).status === 200 && (await api('/api/draft', { key: ownerTok })).status === 200, 'and the devices’ tokens still work');
+  await order(22);
+  await api('/api/pay', { method: 'POST', body: { code: C(22) }, headers: { Origin: 'https://elsewhere.example' } });
+  ok(fake.last().success_url === `https://menu.example.test/?paid=${C(22)}#paid-${C(22)}`, 'the address the server was installed with is where a guest returns after paying, unless they came by another of the site’s own addresses');
+  await api('/api/pay', { method: 'POST', body: { code: C(23) }, headers: ORIGIN });
+  await order(23);
+  await api('/api/pay', { method: 'POST', body: { code: C(23) }, headers: ORIGIN });
+  ok(fake.last().success_url.startsWith(`${BASE}/?paid=`), '(came by the address the owner’s QR page gave: returns there)');
   ok(!!(await until(() => fake.sessions.get(s16.id).status === 'expired', 5000)), 'the page left open for a bill that had changed (table 16) is closed by the server as soon as the company can be reached');
   const s3 = [...fake.sessions.values()].find((x) => x.client_reference_id?.startsWith('table-3-') && x.status === 'open');
   await fake.pay(s3.id); // no message, and the guest closes the page without coming back

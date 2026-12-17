@@ -1,7 +1,7 @@
 // The screen at the till: orders arrive from the tables as guests confirm them, ring until
 // someone accepts them, move on to "being prepared" and "served", and each table's bill is
 // closed here when it is paid at the till, or by itself when the guest pays from their phone.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   Banknote,
   BellOff,
@@ -29,6 +29,9 @@ import { cashierCode, closeTable, formatKey, getBoard, ownerKey, serverInfo, set
 import { Confirm } from '../components/ui';
 import { Monogram } from '../components/art';
 import { ring, soundReady, unlockSound } from './sound';
+
+// The same panel the owner uses, without the café's settings: dishes, prices, what is sold out, the tables' codes.
+const MenuPanel = lazy(() => import('../admin/Admin').then((m) => ({ default: m.Panel })));
 
 const errCode = (e: unknown) => (e as { code?: ServerError })?.code ?? 'server';
 const MUTE = 'offcafe.cashierMute';
@@ -315,6 +318,8 @@ function BoardScreen({ keyValue, onDenied, onLeave }: { keyValue: string; onDeni
   const [notes, setNotes] = useState<Note[]>([]);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [busy, setBusy] = useState<string>('');
+  /** The orders, or the menu and the tables' codes. The orders go on arriving and ringing either way. */
+  const [view, setView] = useState<'orders' | 'menu'>('orders');
   // Payments that need a look stay on the screen until someone here says they have seen them.
   const [seenAlerts, setSeenAlerts] = useState<number[]>(() => {
     try {
@@ -479,11 +484,13 @@ function BoardScreen({ keyValue, onDenied, onLeave }: { keyValue: string; onDeni
   };
 
   const empty = !!board && !fresh.length && !cooking.length && !bills.length && !paid.length;
+  /** Taking anything off a bill (an accepted order, a whole bill) is the owner's alone. */
+  const owner = board?.role === 'owner';
 
   return (
-    <div className="flex h-dvh flex-col bg-page text-ink" data-testid="cashier" data-rings={rings} data-waiting={waiting}>
-      <header className="safe-t shrink-0 bg-brand text-brand-ink">
-        <div className="flex items-center gap-3 px-4 py-2.5">
+    <div className="print-free flex h-dvh flex-col bg-page text-ink" data-testid="cashier" data-rings={rings} data-waiting={waiting} data-view={view} data-role={board?.role ?? ''}>
+      <header className="no-print safe-t shrink-0 bg-brand text-brand-ink">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
           <Monogram s={s} size={40} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate font-display text-[20px] leading-tight">{a('شاشة الكاشير', 'Cashier screen')}</h1>
@@ -491,6 +498,26 @@ function BoardScreen({ keyValue, onDenied, onLeave }: { keyValue: string; onDeni
               {online ? <span className="h-2 w-2 rounded-full bg-[#6fd49a]" /> : <WifiOff size={13} className="text-[#ffb4ab]" />}
               {online ? a('متصل · تصل الطلبات مباشرة', 'Connected · orders arrive live') : a('انقطع الاتصال… إعادة المحاولة', 'Connection lost… trying again')}
             </p>
+          </div>
+          <div className="order-last flex w-full rounded-full bg-white/10 p-1 sm:order-none sm:w-auto" role="tablist" aria-label={a('أقسام الشاشة', 'Parts of the screen')}>
+            {(
+              [
+                ['orders', a('الطلبات', 'Orders')],
+                ['menu', a('المنيو والرموز', 'Menu and codes')],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={view === id}
+                onClick={() => setView(id)}
+                className={`flex h-10 flex-1 items-center justify-center gap-2 rounded-full px-4 text-[15px] sm:flex-none ${view === id ? 'bg-page font-semibold text-brand' : ''}`}
+              >
+                {label}
+                {id === 'orders' && waiting > 0 && view !== 'orders' && <span className="grid h-6 min-w-6 animate-pulse place-items-center rounded-full bg-[#e0a100] px-1.5 text-[13px] font-semibold text-[#2a1a1d] tabular-nums">{waiting}</span>}
+              </button>
+            ))}
           </div>
           <button
             type="button"
@@ -512,24 +539,24 @@ function BoardScreen({ keyValue, onDenied, onLeave }: { keyValue: string; onDeni
       </header>
 
       {!muted && !sound && (
-        <button type="button" onClick={() => unlockSound().then((ok) => ok && (setSound(true), ring('paid')))} className="flex shrink-0 items-center justify-center gap-2 bg-[#fff3cd] px-4 py-3 text-[15px] font-medium text-[#7a5a00]">
+        <button type="button" onClick={() => unlockSound().then((ok) => ok && (setSound(true), ring('paid')))} className="no-print flex shrink-0 items-center justify-center gap-2 bg-[#fff3cd] px-4 py-3 text-[15px] font-medium text-[#7a5a00]">
           <BellRing size={18} />
           {a('اضغط هنا مرة واحدة لتفعيل صوت التنبيه عند وصول الطلبات', 'Tap here once so the bell can ring when orders arrive')}
         </button>
       )}
       {board && !board.published && (
-        <p className="shrink-0 bg-[#fde7e4] px-4 py-3 text-center text-[15px] leading-relaxed text-[#8c1d18]" role="alert">
+        <p className="no-print shrink-0 bg-[#fde7e4] px-4 py-3 text-center text-[15px] leading-relaxed text-[#8c1d18]" role="alert">
           {a('المنيو لم يُنشر على السيرفر بعد، فلا تُقبل طلبات الطاولات. يفتح المالك لوحة الإدارة ويضغط «نشر».', 'The menu is not published on the server yet, so tables cannot order. The owner opens the admin panel and presses Publish.')}
         </p>
       )}
       {board && board.published && !board.ordering && (
-        <p className="shrink-0 bg-[#fff3cd] px-4 py-3 text-center text-[15px] text-[#7a5a00]" role="status">
+        <p className="no-print shrink-0 bg-[#fff3cd] px-4 py-3 text-center text-[15px] text-[#7a5a00]" role="status">
           {a('الطلب من الطاولات متوقف الآن (المنيو في وضع التصفح فقط من الإعدادات).', 'Ordering from tables is off right now (the menu is set to browsing only in Settings).')}
         </p>
       )}
 
       {alerts.map((x) => (
-        <div key={x.id} data-testid="pay-alert" data-kind={x.kind} role="alert" className="flex shrink-0 items-center gap-3 bg-[#fde7e4] px-4 py-3 text-[15px] leading-relaxed text-[#8c1d18]">
+        <div key={x.id} data-testid="pay-alert" data-kind={x.kind} role="alert" className="no-print flex shrink-0 items-center gap-3 bg-[#fde7e4] px-4 py-3 text-[15px] leading-relaxed text-[#8c1d18]">
           <CreditCard size={20} className="shrink-0" />
           <p className="min-w-0 flex-1">
             {x.kind === 'refund'
@@ -548,7 +575,19 @@ function BoardScreen({ keyValue, onDenied, onLeave }: { keyValue: string; onDeni
         </div>
       ))}
 
-      {!board ? (
+      {view === 'menu' ? (
+        <div className="print-free min-h-0 flex-1 overflow-y-auto">
+          <Suspense
+            fallback={
+              <div className="grid place-items-center py-24 text-muted">
+                <Loader2 size={28} className="animate-spin" />
+              </div>
+            }
+          >
+            <MenuPanel staff onDenied={onDenied} />
+          </Suspense>
+        </div>
+      ) : !board ? (
         <div className="grid flex-1 place-items-center text-muted">
           <Loader2 size={28} className="animate-spin" />
         </div>
@@ -599,7 +638,7 @@ function BoardScreen({ keyValue, onDenied, onLeave }: { keyValue: string; onDeni
                   {busy === `${o.id}:served` ? <Loader2 size={19} className="animate-spin" /> : <Check size={20} />}
                   {a('قُدّم على الطاولة', 'Served to the table')}
                 </button>
-                {!o.paidAt && (
+                {!o.paidAt && owner && (
                   <button type="button" disabled={!!busy} onClick={() => setAsk({ kind: 'cancel', order: o })} aria-label={a('إلغاء الطلب', 'Cancel the order')} className="grid h-14 w-14 place-items-center rounded-full border border-line text-[#b3261e] disabled:opacity-60">
                     <X size={20} />
                   </button>
@@ -611,7 +650,7 @@ function BoardScreen({ keyValue, onDenied, onLeave }: { keyValue: string; onDeni
           <Column title={a('الحساب', 'Bills')} count={bills.length} tone="calm" testid="col-bills">
             {bills.length === 0 && <Empty text={a('لا فواتير مفتوحة', 'No open bills')} />}
             {bills.map((b) => (
-              <BillCard key={b.table} table={b.table} list={b.list} due={b.due} money={money} busy={busy} payOnline={board.pay.online} onAsk={setAsk} />
+              <BillCard key={b.table} table={b.table} list={b.list} due={b.due} money={money} busy={busy} payOnline={board.pay.online} canVoid={owner} onAsk={setAsk} />
             ))}
             {paid.length > 0 && (
               <section className="pt-2">
@@ -634,7 +673,7 @@ function BoardScreen({ keyValue, onDenied, onLeave }: { keyValue: string; onDeni
       )}
 
       {board && (
-        <footer className="safe-b flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-line bg-white px-4 pt-2.5 text-[12px] text-muted">
+        <footer className="no-print safe-b flex shrink-0 flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-line bg-white px-4 pt-2.5 text-[12px] text-muted">
           <span className="flex items-center gap-1.5">
             <Smartphone size={13} />
             {board.pay.online
@@ -647,7 +686,7 @@ function BoardScreen({ keyValue, onDenied, onLeave }: { keyValue: string; onDeni
       )}
 
       {notes.length > 0 && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-14 z-40 flex flex-col items-center gap-2 px-4" aria-live="assertive">
+        <div className="no-print pointer-events-none fixed inset-x-0 bottom-14 z-40 flex flex-col items-center gap-2 px-4" aria-live="assertive">
           {notes.map((n) => (
             <div
               key={n.id}
@@ -798,6 +837,7 @@ function BillCard({
   money,
   busy,
   payOnline,
+  canVoid,
   onAsk,
 }: {
   table: number;
@@ -806,6 +846,8 @@ function BillCard({
   money: (fils: number) => string;
   busy: string;
   payOnline: boolean;
+  /** The owner alone strikes a bill off. */
+  canVoid: boolean;
   onAsk: (q: Ask) => void;
 }) {
   const a = useA();
@@ -867,9 +909,13 @@ function BillCard({
             </>
           )}
         </span>
-        <button type="button" disabled={!!busy} onClick={() => onAsk({ kind: 'void', table, due })} className="h-10 px-2 text-[13px] text-[#b3261e] disabled:opacity-60">
-          {a('إلغاء الفاتورة', 'Void the bill')}
-        </button>
+        {canVoid ? (
+          <button type="button" disabled={!!busy} onClick={() => onAsk({ kind: 'void', table, due })} className="h-10 px-2 text-[13px] text-[#b3261e] disabled:opacity-60">
+            {a('إلغاء الفاتورة', 'Void the bill')}
+          </button>
+        ) : (
+          <span className="h-10" />
+        )}
       </div>
     </article>
   );
