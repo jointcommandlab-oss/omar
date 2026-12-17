@@ -14,8 +14,16 @@ const NODE = process.env.MENU_NODE || process.execPath;
 const DATA = path.join(out, 'data');
 const PORT = 4351;
 const FAKE = 4352;
-const BASE = `http://127.0.0.1:${PORT}/`;
-const HOOK = `${BASE}api/pay/webhook`;
+// MENU_E2E_FRONT=https plays the same evening as a tunnel would serve it: browsers come in over
+// HTTPS through a front on this machine (Caddy with its own local certificate), the server
+// listens to that front only and takes the visitor's address from the header the front sets.
+const HTTPS = process.env.MENU_E2E_FRONT === 'https';
+const FRONT = 4353;
+/** Where this script itself talks to the server. */
+const API = `http://127.0.0.1:${PORT}/`;
+/** Where the browsers open the menu. */
+const BASE = HTTPS ? `https://localhost:${FRONT}/` : API;
+const HOOK = `${API}api/pay/webhook`;
 // Made up, and put together here so that no scanner takes them for real keys.
 const SK = ['sk', 'test', '51TestKeyForTheMenu0000000000'].join('_');
 const WH = ['whsec', 'TestSigningSecret0000000000'].join('_');
@@ -40,16 +48,30 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
   const { startFake } = await import(pathToFileURL(path.join(APP, 'server', 'testing', 'fake-gateway.mjs')).href);
   const fake = startFake({ port: FAKE, key: SK, whsec: WH });
   await fake.listen();
-  const srv = spawn(NODE, [path.join(SERVER_DIR, 'server.mjs')], { env: { PATH: process.env.PATH, PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: DATA, SITE_DIR: SITE, TRUST_PROXY: '0', QUIET: '1', PAY_API_BASE: `http://127.0.0.1:${FAKE}`, PAY_ASK_EVERY_MS: '1500' } });
+  const srv = spawn(NODE, [path.join(SERVER_DIR, 'server.mjs')], { env: { PATH: process.env.PATH, PORT: String(PORT), HOST: '127.0.0.1', DATA_DIR: DATA, SITE_DIR: SITE, TRUST_PROXY: HTTPS ? 'cf' : '0', QUIET: '1', PAY_API_BASE: `http://127.0.0.1:${FAKE}`, PAY_ASK_EVERY_MS: '1500' } });
   let log = '';
   srv.stdout.on('data', (d) => (log += d));
   srv.stderr.on('data', (d) => (log += d));
-  for (let i = 0; i < 80; i++) { try { if ((await fetch(BASE + 'api/info')).ok) break; } catch { /* not up yet */ } await wait(100); }
+  for (let i = 0; i < 80; i++) { try { if ((await fetch(API + 'api/info')).ok) break; } catch { /* not up yet */ } await wait(100); }
+  let front = null;
+  let startFront = () => undefined;
+  if (HTTPS) {
+    const cf = path.join(out, 'Caddyfile');
+    fs.writeFileSync(cf, `{\n\tadmin off\n\tlocal_certs\n\tskip_install_trust\n\tauto_https disable_redirects\n}\nhttps://localhost:${FRONT} {\n\tencode zstd gzip\n\treverse_proxy 127.0.0.1:${PORT} {\n\t\theader_up CF-Connecting-IP {remote_host}\n\t}\n}\n`);
+    startFront = () => {
+      front = spawn('caddy', ['run', '--config', cf, '--adapter', 'caddyfile'], { stdio: 'ignore', env: { ...process.env, XDG_DATA_HOME: path.join(out, 'caddy-data'), XDG_CONFIG_HOME: path.join(out, 'caddy-config') } });
+    };
+    startFront();
+    await wait(2500);
+  }
   const owner = /Owner key[^:]*: ([0-9-]+)/.exec(log)?.[1];
   const code = /Cashier code[^:]*: ([0-9-]+)/.exec(log)?.[1];
   let b;
   try {
-    b = await chromium.launch();
+    // The front's certificate is its own: the browser is told to take it, so that the page's offline
+    // worker (which only runs over HTTPS) starts as it does on the real address.
+    b = await chromium.launch({ args: HTTPS ? ['--ignore-certificate-errors'] : [] });
+    const newCtx = (opts = {}) => b.newContext({ ...opts, ignoreHTTPSErrors: HTTPS });
     const watch = (p, tag) => {
       p.on('pageerror', (e) => errors.push(`${tag} pageerror: ${e.message}`));
       p.on('console', (m) => { if (m.type() === 'error' && !/menu\.json|api\/(login|table|staff)/.test(m.text() + (m.location().url || ''))) errors.push(`${tag} console: ${m.text()} ${m.location().url || ''}`); });
@@ -74,9 +96,9 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     };
 
     // ============================================================ the owner
-    const octx = await b.newContext({ viewport: { width: 1180, height: 820 } });
+    const octx = await newCtx({ viewport: { width: 1180, height: 820 } });
     const o = await octx.newPage(); watch(o, 'owner');
-    ok((await fetch(BASE + 'menu.json')).status === 404, 'a fresh server has no published menu');
+    ok((await fetch(API + 'menu.json')).status === 404, 'a fresh server has no published menu');
     await go(o, BASE + '#admin');
     await o.waitForTimeout(400);
     for (const d of '1234') await o.getByRole('button', { name: d, exact: true }).click();
@@ -90,7 +112,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await keyBox.getByRole('button', { name: 'تأكيد' }).click();
     await keyBox.waitFor({ state: 'detached', timeout: 8000 });
     let pub = 0;
-    for (let i = 0; i < 40 && pub !== 200; i++) { pub = (await fetch(BASE + 'menu.json')).status; await wait(200); }
+    for (let i = 0; i < 40 && pub !== 200; i++) { pub = (await fetch(API + 'menu.json')).status; await wait(200); }
     ok(pub === 200, 'owner: entering the key on a fresh server publishes the menu as it stands, so tables can order');
     await o.getByRole('button', { name: 'رموز QR', exact: true }).click();
     const cards = o.getByTestId('qr-card');
@@ -110,10 +132,10 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await o.waitForFunction((was) => document.querySelectorAll('[data-testid="qr-card"]')[12].dataset.url !== was, old12, { timeout: 8000 });
     const new12 = await cards.nth(12).getAttribute('data-url');
     ok(/#table-12-[a-z0-9]{10}$/.test(new12) && new12 !== old12, 'owner: a table can be given a new code');
-    ok((await fetch(`${BASE}api/table?code=${old12.split('-').pop()}`)).status === 404 && (await fetch(`${BASE}api/table?code=${new12.split('-').pop()}`)).status === 200, 'owner: the old code of that table no longer works, the new one does');
+    ok((await fetch(`${API}api/table?code=${old12.split('-').pop()}`)).status === 404 && (await fetch(`${API}api/table?code=${new12.split('-').pop()}`)).status === 200, 'owner: the old code of that table no longer works, the new one does');
 
     // ============================================================ the cashier's iPad
-    const cctx = await b.newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true });
+    const cctx = await newCtx({ viewport: { width: 1180, height: 820 }, hasTouch: true });
     const c = await cctx.newPage(); watch(c, 'cashier');
     await go(c, BASE + '#cashier');
     const gate = c.getByTestId('cashier-gate');
@@ -139,7 +161,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
 
     // ============================================================ a guest at table 1
     const phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
-    const gctx = await b.newContext(phone);
+    const gctx = await newCtx(phone);
     await checkout(gctx);
     const g = await gctx.newPage(); watch(g, 'guest1');
     await go(g, linkOf(1));
@@ -255,7 +277,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await shot(g2, 't09-guest-paid.png');
 
     // The payment page comes back in another browser than the one that scanned the code: the bill still opens.
-    const other = await (await b.newContext(phone)).newPage(); watch(other, 'guest1-other-browser');
+    const other = await (await newCtx(phone)).newPage(); watch(other, 'guest1-other-browser');
     await go(other, s1.success_url);
     await other.getByTestId('paid').waitFor({ timeout: 15000 });
     ok((await other.getByRole('dialog', { name: 'طلبات الطاولة' }).innerText()).includes('طاولة 1') && !other.url().includes('paid'), 'guest: even in a browser that never scanned the code, the way back from paying opens table 1’s paid bill');
@@ -269,7 +291,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await shot(c, 't10-cashier-paid.png');
 
     // ============================================================ table 2: English guest, a dish with choices, cash at the till
-    const g3ctx = await b.newContext({ ...phone, viewport: { width: 360, height: 740 } });
+    const g3ctx = await newCtx({ ...phone, viewport: { width: 360, height: 740 } });
     const e = await g3ctx.newPage(); watch(e, 'guest2');
     await go(e, linkOf(2));
     await e.getByRole('button', { name: 'English' }).click();
@@ -319,7 +341,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     ok(true, `guest: table 2’s phone shows the bill (${due2}) as paid, by itself`);
 
     // ============================================================ table 3: declined
-    const g4ctx = await b.newContext(phone);
+    const g4ctx = await newCtx(phone);
     const d = await g4ctx.newPage(); watch(d, 'guest3');
     await go(d, linkOf(3));
     await d.getByRole('button', { name: 'عرض المنيو' }).click();
@@ -340,7 +362,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await shot(d, 't13-guest-declined.png');
 
     // ============================================================ a stale or wrong code; no code at all
-    const g5 = await (await b.newContext(phone)).newPage(); watch(g5, 'guest-stale');
+    const g5 = await (await newCtx(phone)).newPage(); watch(g5, 'guest-stale');
     await go(g5, old12);
     await g5.getByRole('button', { name: 'عرض المنيو' }).click();
     await go(g5, old12.replace(/#.*/, '#menu'));
@@ -348,7 +370,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await add(g5, plain[0]);
     await g5.getByRole('button', { name: /عرض الطلب/ }).first().click();
     ok((await g5.getByTestId('send-order').count()) === 0 && (await g5.getByText('اعرض الطلب على النادل').count()) === 1, 'guest: with a code that no longer exists, the menu still works and falls back to "show the order to the waiter"');
-    const g6 = await (await b.newContext(phone)).newPage(); watch(g6, 'guest-general');
+    const g6 = await (await newCtx(phone)).newPage(); watch(g6, 'guest-general');
     await go(g6, BASE);
     await g6.getByRole('button', { name: 'عرض المنيو' }).click();
     await go(g6, BASE + '#menu');
@@ -362,8 +384,8 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     // company cannot be reached to close that page; the guest pays it anyway.
     const code4 = linkOf(4).split('-').pop();
     const first4 = MENU.items.find((i) => i.id === 'i-avocado-toast');
-    await fetch(`${BASE}api/orders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code4, lines: [{ itemId: first4.id, qty: 1 }] }) });
-    await fetch(`${BASE}api/pay`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: BASE.replace(/\/$/, '') }, body: JSON.stringify({ code: code4 }) });
+    await fetch(`${API}api/orders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code4, lines: [{ itemId: first4.id, qty: 1 }] }) });
+    await fetch(`${API}api/pay`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: BASE.replace(/\/$/, '') }, body: JSON.stringify({ code: code4 }) });
     const s4 = fake.last();
     ok(s4.title.includes('Table 4') && s4.success_url.startsWith(BASE), 'a payment page is open for table 4, returning to this site');
     fake.knobs.failExpire = true;
@@ -392,6 +414,23 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     ok((await c.getByTestId('cashier-gate').count()) === 0 && (await c.getByTestId('paid-row').count()) >= 2, 'cashier: after a reload the iPad is still signed in and the board is as it was');
     ok((await c.getByTestId('pay-alert').count()) === 0, 'cashier: a notice already seen does not come back after a reload');
     ok(Number(await board.getAttribute('data-rings')) === 0, 'cashier: a reload does not ring for orders already handled');
+    if (HTTPS) {
+      // Over HTTPS the page keeps an offline copy of the menu. That copy must never stand in for the
+      // live board: when the way to the server is cut, the cashier has to be told.
+      ok(await c.evaluate(() => !!navigator.serviceWorker?.controller), 'cashier (HTTPS): the page’s offline worker is running, as on the real address');
+      front.kill('SIGTERM');
+      const cut = await c.getByText('انقطع الاتصال').waitFor({ timeout: 15000 }).then(() => true, () => false);
+      ok(cut, 'cashier (HTTPS): the way to the server is cut: the screen says "connection lost" instead of showing a kept copy as if it were live');
+      // A phone that opened the menu once (the general code, earlier) reloads with the connection cut.
+      await g6.reload({ waitUntil: 'load' }).catch(() => undefined);
+      const stillThere = await g6.locator('article h3').first().waitFor({ timeout: 12000 }).then(() => true, () => false);
+      ok(stillThere, 'guest (HTTPS): with the connection cut, a phone that had opened the menu once still shows it after a reload');
+      startFront();
+      const backOn = await c.getByText('متصل · تصل الطلبات مباشرة').waitFor({ timeout: 20000 }).then(() => true, () => false);
+      ok(backOn, 'cashier (HTTPS): and says "connected" again once it is back');
+      const kept = await c.evaluate(async () => (await Promise.all((await caches.keys()).map(async (k) => (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname + new URL(r.url).search)))).flat());
+      ok(kept.length > 0 && !kept.some((u) => u.includes('/api/')), `cashier (HTTPS): nothing the server said in confidence is kept in the offline copy (${kept.filter((u) => u.includes('/api/')).slice(0, 3).join(', ') || 'no api answers'} among ${kept.length} kept files)`);
+    }
     await c.getByRole('button', { name: 'قفل الشاشة' }).click();
     await c.getByTestId('cashier-gate').waitFor({ timeout: 5000 });
     ok((await c.evaluate(() => localStorage.getItem('offcafe.cashierCode'))) === null, 'cashier: locking the screen forgets the token on this iPad');
@@ -408,6 +447,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     fails++;
   }
   if (b) await b.close();
+  if (front) front.kill('SIGTERM');
   srv.kill('SIGTERM');
   await fake.close();
   console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');

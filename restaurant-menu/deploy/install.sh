@@ -4,6 +4,9 @@
 #
 #   bash install.sh                               the server's own name, or its IP address
 #   DOMAIN=menu.example.com bash install.sh       your own address (point its A record here first)
+#   MENU_FRONT=tunnel DOMAIN=menu.example.com bash install.sh
+#                                                 your own address through a Cloudflare tunnel, for a server
+#                                                 whose ports 80/443 belong to another program
 #
 # Safe to run again: it updates the site and keeps the data in /var/lib/offcafe-menu.
 set -euo pipefail
@@ -101,19 +104,34 @@ points_here() {
 }
 
 mkdir -p "$APP"
+# A tunnel is the owner's choice ($NAME tunnel <name>) and stays chosen until they say otherwise
+# ($NAME direct). The other ways in are worked out afresh each run.
+ASKED="${MENU_FRONT:-}"
+[ -n "$ASKED" ] || ASKED="$(cat "$APP/front" 2>/dev/null || true)"
 [ -n "$DOMAIN" ] || DOMAIN="$(cat "$APP/domains" 2>/dev/null || true)"
 DOMAIN="$(printf '%s' "$DOMAIN" | tr ',' ' ' | tr -s ' ' | sed 's/^ //; s/ $//' | tr 'A-Z' 'a-z')"
 for d in $DOMAIN; do
   printf '%s' "$d" | grep -qE '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$' || die "Not a valid address: $d"
 done
-if [ -z "$DOMAIN" ]; then
-  # No address given: the name the hosting company gave this server works, if it points here.
-  OWN="$(hostname -f 2>/dev/null || hostname)"
-  case "$OWN" in *.*) if points_here "$OWN"; then DOMAIN="$OWN"; fi ;; esac
+if [ "$ASKED" = tunnel ]; then
+  [ -n "$DOMAIN" ] || die "A tunnel needs the address guests will use:  $NAME tunnel menu.example.com"
+  # Before the door by number is closed, the name must already reach this menu through the tunnel.
+  if [ "${MENU_FRONT:-}" = tunnel ] && [ "$NO_SYSTEM" != 1 ] && [ "${MENU_TUNNEL_UNCHECKED:-}" != 1 ]; then
+    for d in $DOMAIN; do
+      curl -fsS --max-time 20 "https://$d/api/info" 2>/dev/null | grep -q '"app":"menu"' ||
+        die "https://$d/ does not reach this menu yet. Set the tunnel up first (its route: http://localhost:$PORT), check that the address opens, then run this again."
+    done
+  fi
+else
+  if [ -z "$DOMAIN" ]; then
+    # No address given: the name the hosting company gave this server works, if it points here.
+    OWN="$(hostname -f 2>/dev/null || hostname)"
+    case "$OWN" in *.*) if points_here "$OWN"; then DOMAIN="$OWN"; fi ;; esac
+  fi
+  for d in $DOMAIN; do
+    points_here "$d" || warn "$d does not point at this server ($IP) yet. Set its A record; HTTPS starts by itself once it does."
+  done
 fi
-for d in $DOMAIN; do
-  points_here "$d" || warn "$d does not point at this server ($IP) yet. Set its A record; HTTPS starts by itself once it does."
-done
 printf '%s\n' "$DOMAIN" >"$APP/domains"
 
 # Something else already answering on the web ports is left alone.
@@ -128,7 +146,11 @@ if [ "$NO_SYSTEM" != 1 ]; then
     FRONT=direct # a Caddy set up by someone else: not ours to rewrite
   fi
 fi
-[ "${MENU_FRONT:-}" = "" ] || FRONT="$MENU_FRONT"
+case "$ASKED" in
+  tunnel) FRONT=tunnel; printf 'tunnel\n' >"$APP/front" ;;
+  caddy | direct) FRONT="$ASKED"; rm -f "$APP/front" ;;
+  *) rm -f "$APP/front" ;;
+esac
 
 # ---------------------------------------------------------------- the service
 say "Starting the menu"
@@ -140,7 +162,13 @@ sys chown -R "$RUN_USER:$RUN_USER" "$DATA"
 chmod 700 "$DATA"
 ln -sfn "$REL" "$APP/current"
 
-if [ "$FRONT" = caddy ]; then BIND=127.0.0.1; PROXY=1; else BIND=0.0.0.0; PROXY=0; fi
+# Behind a front on this machine the menu listens to that front only, and takes the visitor's
+# address from it. Without one it answers the internet itself.
+case "$FRONT" in
+  caddy) BIND=127.0.0.1; PROXY=1 ;;
+  tunnel) BIND=127.0.0.1; PROXY=cf ;;
+  *) BIND=0.0.0.0; PROXY=0 ;;
+esac
 mkdir -p "$ROOT/etc/systemd/system"
 cat >"$ROOT/etc/systemd/system/$NAME.service" <<UNIT
 [Unit]
@@ -209,6 +237,9 @@ if [ "$FRONT" = caddy ]; then
       ufw allow 443/tcp >/dev/null
     fi
   fi
+elif [ "$FRONT" = tunnel ]; then
+  say "Behind the tunnel"
+  note "The menu now answers the tunnel only (127.0.0.1:$PORT). Ports 80/443 and the program that has them were not touched."
 else
   warn "Ports 80/443 are already used by another program on this server, so nothing there was changed."
   if [ "$NO_SYSTEM" != 1 ] && command -v ufw >/dev/null && ufw status 2>/dev/null | grep -q '^Status: active'; then ufw allow "$PORT/tcp" >/dev/null; fi
@@ -222,7 +253,7 @@ mkdir -p "$ROOT/usr/local/bin"
 TOOL_NEW="$ROOT/usr/local/bin/.$NAME.new"
 cat >"$TOOL_NEW" <<TOOL
 #!/usr/bin/env bash
-# The menu on this server:  $NAME status | key | new-key | cashier-code | new-cashier-code | pay | pay-off | logs | update | domain <name> | backup
+# The menu on this server:  $NAME status | key | new-key | cashier-code | new-cashier-code | pay | pay-off | logs | update | domain <name> | tunnel <name> | direct | backup
 set -euo pipefail
 srv() { runuser -u $RUN_USER -- env DATA_DIR=/var/lib/$NAME /opt/$NAME/node/bin/node /opt/$NAME/current/server.mjs "\$@"; }
 case "\${1:-status}" in
@@ -236,6 +267,8 @@ case "\${1:-status}" in
   logs) journalctl -u $NAME -n 100 -f ;;
   update) curl -fsSL "$INSTALLER" | bash ;;
   domain) [ -n "\${2:-}" ] || { echo "usage: $NAME domain menu.example.com"; exit 1; }; shift; curl -fsSL "$INSTALLER" | DOMAIN="\$*" bash ;;
+  tunnel) [ -n "\${2:-}" ] || { echo "usage: $NAME tunnel menu.example.com   (once that address opens the menu through the tunnel)"; exit 1; }; shift; curl -fsSL "$INSTALLER" | MENU_FRONT=tunnel DOMAIN="\$*" bash ;;
+  direct) curl -fsSL "$INSTALLER" | MENU_FRONT=auto bash ;;
   backup) f="/root/$NAME-backup-\$(date +%Y%m%d-%H%M%S).tar.gz"; systemctl stop $NAME; tar -czf "\$f" -C /var/lib/$NAME .; systemctl start $NAME; echo "Saved \$f" ;;
   *) sed -n 2p "\$0" ;;
 esac; exit
@@ -253,6 +286,9 @@ echo
 if [ "$FRONT" = caddy ]; then
   for d in $DOMAIN; do echo "   Link:        https://$d/"; done
   [ -n "$IP" ] && echo "   By number:   http://$IP/"
+elif [ "$FRONT" = tunnel ]; then
+  for d in $DOMAIN; do echo "   Link:        https://$d/   (through the tunnel)"; done
+  echo "   By number:   closed. To open it again:  $NAME direct"
 else
   [ -n "$IP" ] && echo "   Link:        http://$IP:$PORT/"
 fi
@@ -261,5 +297,5 @@ echo "   Admin:       add  #admin  to the link   (lock code 1234, change it in S
 echo "   Cashier:     add  #cashier  to the link   (the screen at the till: orders from the tables)"
 [ -n "$CODE" ] && echo "   Cashier code: $CODE"
 echo
-echo "   Later:  $NAME status | key | cashier-code | pay | logs | update | domain <name> | backup"
+echo "   Later:  $NAME status | key | cashier-code | pay | logs | update | domain <name> | tunnel <name> | backup"
 echo "=============================================================="

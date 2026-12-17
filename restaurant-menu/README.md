@@ -41,7 +41,8 @@
 - **الحفظ والنشر من لوحة الإدارة:** على هذا السيرفر تطلب اللوحة **مفتاح المالك** مرة واحدة على الجهاز (ينشئه السيرفر أول تشغيل ويكتبه في `OWNER-KEY.txt` داخل مجلد البيانات). بعدها كل تعديل يُحفظ تلقائياً في قاعدة البيانات، والصور الجديدة تُرفع فوراً، و«نشر للزبائن» يجعل النسخة ظاهرة للجميع. الشاشات المفتوحة تتحدث خلال دقيقتين.
 - الكود: `server/server.mjs` (الخادم)، `server/orders.mjs` (تسعير الطلبات من المنيو المنشور)، `server/pay.mjs` (بوابة الدفع: Stripe Checkout، ويمكن إضافة غيرها بنفس الواجهة)، `src/lib/server.ts` و `src/lib/table.tsx` (اتصال الصفحة به)، `src/cashier/` (شاشة الكاشير)، `deploy/` (ملفات التشغيل).
 - **الطلبات والدفع:** الأسعار تُحسب على السيرفر من المنيو المنشور، لا مما يرسله الجوال. الفاتورة تُغلق إلكترونياً فقط إذا أكّدت بوابة الدفع المبلغ نفسه (رسالة موقّعة، أو سؤال البوابة مباشرة). مفاتيح الدفع تُدخل على السيرفر بالأمر `offcafe-menu pay` وتبقى في `pay.json` هناك، ولا تدخل الصفحة ولا المستودع.
-- أوامر السيرفر بعد التثبيت: `offcafe-menu status | key | new-key | cashier-code | new-cashier-code | pay | pay-off | logs | update | domain <name> | backup`.
+- أوامر السيرفر بعد التثبيت: `offcafe-menu status | key | new-key | cashier-code | new-cashier-code | pay | pay-off | logs | update | domain <name> | tunnel <name> | direct | backup`.
+- **العمل دون اتصال** (`public/sw.js`، يعمل على HTTPS فقط): يحفظ المنيو وملفاته ليبقى ظاهراً إن انقطعت الشبكة، ولا يحفظ شيئاً مما تجيب به `/api/`: شاشة الكاشير تقول «انقطع الاتصال» ولا تعرض نسخة قديمة.
 - **قاعدة البيانات:** الخادم يحفظ كل شيء في SQLite (`menu.db`، مبنية داخل Node 22): نسخة عمل المالك (تُحفظ مع كل تعديل وتظهر على كل أجهزته)، المنيو المنشور وآخر 30 نسخة منه، ومفتاح المالك كـ hash. الصور في `uploads/`.
 - **التثبيت بأمر واحد على Ubuntu/Debian** (كـ root): `curl -fsSL https://raw.githubusercontent.com/jointcommandlab-oss/omar/refs/heads/claude/practical-ptolemy-jgy45p/restaurant-menu/deploy/install.sh | bash`. ينزّل الموقع (`deploy/site-bundle` + `public/`) والخادم، يجلب Node 22 الرسمي بجانب التطبيق، ينشئ خدمة systemd باسم `offcafe-menu` وبيانات في `/var/lib/offcafe-menu`، ويضع Caddy أمامه بشهادة HTTPS تلقائية (إن كان المنفذان 80/443 مستخدمين من برنامج آخر لا يلمسهما ويعطي رابطاً بالمنفذ 8787). الدومين: `DOMAIN=menu.example.com` قبل `bash`، أو لاحقاً `offcafe-menu domain menu.example.com`. أوامر لاحقة: `offcafe-menu status | key | logs | update | backup`.
 - بديل: `DOMAIN=menu.example.com docker compose up -d --build` داخل مجلد الحزمة، أو `node server.mjs` خلف nginx. التفاصيل في `deploy/README.md`.
@@ -57,6 +58,7 @@ npm install
 npm run dev              # تطوير
 npm test                 # اختبارات الوحدة + دورة الطلب والدفع على السيرفر (server/api.test.mjs، مع بوابة دفع وهمية محلية)
 node tests/e2e/table-ordering.cjs   # الأمسية كاملة في المتصفح: مالك، آيباد الكاشير، زبائن يطلبون ويدفعون (يحتاج Playwright و npm run build)
+MENU_E2E_FRONT=https node tests/e2e/table-ordering.cjs   # نفس الأمسية خلف واجهة HTTPS محلية (Caddy)، كما يقدّمها النفق: يعمل معها ملف العمل دون اتصال
 npm run build            # dist/ للاستضافة العادية
 npm run build:artifact   # dist-artifact/index.html: صفحة واحدة لـ Claude
 ```

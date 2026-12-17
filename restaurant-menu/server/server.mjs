@@ -27,7 +27,10 @@ const HOST = process.env.HOST || '0.0.0.0';
 const SITE = path.resolve(process.env.SITE_DIR || path.join(HERE, 'site'));
 const DATA = path.resolve(process.env.DATA_DIR || path.join(HERE, 'data'));
 /** Behind nginx or Caddy the guest's address arrives in X-Forwarded-For; trust it only then. */
-const TRUST_PROXY = process.env.TRUST_PROXY === '1';
+// Behind a web front on this machine the visitor's address comes in a header the front sets:
+// TRUST_PROXY=1 reads X-Forwarded-For (Caddy, nginx), TRUST_PROXY=cf reads CF-Connecting-IP
+// (a Cloudflare tunnel). Set either only when nothing but that front can reach this port.
+const TRUST_PROXY = process.env.TRUST_PROXY === '1' ? 'xff' : process.env.TRUST_PROXY === 'cf' ? 'cf' : '';
 const UPLOADS = path.join(DATA, 'uploads');
 const KEY_NOTE = path.join(DATA, 'OWNER-KEY.txt');
 const CODE_NOTE = path.join(DATA, 'CASHIER-CODE.txt');
@@ -740,7 +743,9 @@ function netOf(ip) {
     .join(':')}::/64`;
 }
 /** Who is asking, for the limits: the network of the request's address. */
-const ipOf = (req) => netOf(((TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?').slice(0, 64));
+const fromFront = (req) =>
+  TRUST_PROXY === 'cf' ? String(req.headers['cf-connecting-ip'] || '').trim() : TRUST_PROXY === 'xff' ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '';
+const ipOf = (req) => netOf((fromFront(req) || req.socket.remoteAddress || '?').slice(0, 64));
 /** A code that belongs to no table. Wrong codes are counted; past the count the answer is "slow down". */
 const noTable = (req, res) => (allowed('guess', ipOf(req), 40, 600_000) ? json(res, 404, { error: 'no_table' }) : json(res, 429, { error: 'slow_down' }));
 

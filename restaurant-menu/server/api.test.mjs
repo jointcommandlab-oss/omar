@@ -475,6 +475,14 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   const dbRaw = Buffer.concat(fs.readdirSync(DATA).filter((f) => f.startsWith('menu.db')).map((f) => fs.readFileSync(path.join(DATA, f)))).toString('latin1');
   ok(!dbRaw.includes(SK) && !dbRaw.includes(code2) && !dbRaw.includes(owner), 'the database holds no payment key, no cashier code and no owner key');
 
+  // ------------------------------------------------------------ behind a Cloudflare tunnel
+  await stop();
+  await start({ TRUST_PROXY: 'cf' });
+  const visitor = (cf, xff) => api('/api/login', { method: 'POST', key: '3333-0000', ip: xff, headers: { 'CF-Connecting-IP': cf } });
+  for (let i = 0; i < 10; i++) await visitor('198.51.100.7', `10.3.3.${i}`);
+  ok((await visitor('198.51.100.7', '10.3.3.99')).status === 429, 'behind the tunnel the visitor is who the tunnel says: ten wrong keys from one visitor are counted together, whatever else the request claims');
+  ok((await visitor('198.51.100.8', '10.3.3.0')).status === 401, 'and another visitor is not held up by them');
+
   expect(failed, `${failed.length} of ${checks} checks failed`).toEqual([]);
   expect(checks).toBeGreaterThan(120);
 });
