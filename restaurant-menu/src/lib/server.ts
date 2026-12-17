@@ -98,10 +98,19 @@ export async function signIn(key: string): Promise<{ role: Role; token: string }
   }
 }
 
-/** Ask the server whether a key is the owner's. The cashier's code is not: it cannot change the menu. */
+/** What a device keeps after signing in, rather than the key that was typed. */
+export const isToken = (v: string) => /^TK[0-9A-F]{40}$/.test(v);
+
+/**
+ * Ask the server whether a key is the owner's (the cashier's code is not: it cannot change the
+ * menu). If it is, this device keeps the token that came back.
+ */
 export async function checkKey(key: string): Promise<'ok' | ServerError> {
   const r = await signIn(key);
-  return typeof r === 'string' ? r : r.role === 'owner' ? 'ok' : 'key_wrong';
+  if (typeof r === 'string') return r;
+  if (r.role !== 'owner') return 'key_wrong';
+  ownerKey.set(r.token);
+  return 'ok';
 }
 
 /** Store a picture on the server; the address to use for it comes back. */
@@ -165,6 +174,12 @@ export interface Board {
   published: boolean;
   pay: { online: boolean; test?: boolean };
   orders: TableOrder[];
+  /**
+   * Online payments the owner has to look at, from the last day. 'refund': that much (fils) was
+   * paid beyond the bill, for an order cancelled or already paid, and is to be given back.
+   * 'mismatch': a payment arrived for another amount than the bill (of `amount` fils), which stays open.
+   */
+  alerts?: { id: number; table: number; kind: 'refund' | 'mismatch'; amount: number; at: number }[];
 }
 
 /** The board, or null when nothing changed since the copy with this tag. */
@@ -211,10 +226,13 @@ const tablesFrom = async (res: Response): Promise<TableCode[]> => {
   return Array.isArray(tables) ? tables : fail('server');
 };
 
-/** Make sure tables 1..upTo have a code each, and give every table's code. */
-export async function tableCodes(key: string, upTo: number): Promise<TableCode[]> {
+/**
+ * Make sure tables 1..upTo have a code each, and give every table's code. `base` is the menu's
+ * address the QR codes are made with: the server sends a guest who has paid back there.
+ */
+export async function tableCodes(key: string, upTo: number, base: string): Promise<TableCode[]> {
   try {
-    return await tablesFrom(await fetch('./api/tables', { method: 'POST', headers: { ...auth(key), 'Content-Type': 'application/json' }, body: JSON.stringify({ upTo }) }));
+    return await tablesFrom(await fetch('./api/tables', { method: 'POST', headers: { ...auth(key), 'Content-Type': 'application/json' }, body: JSON.stringify({ upTo, base }) }));
   } catch (e) {
     return (e as { code?: ServerError })?.code ? Promise.reject(e) : fail('server');
   }

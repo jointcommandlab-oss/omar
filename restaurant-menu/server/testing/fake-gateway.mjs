@@ -7,6 +7,8 @@ import crypto from 'node:crypto';
 export function startFake({ port, key, whsec }) {
   const sessions = new Map();
   const calls = [];
+  /** For tests: `delay` makes opening a page slow (ms); `failExpire` makes closing one fail, as an outage would. */
+  const knobs = { delay: 0, failExpire: false };
   const srv = http.createServer(async (req, res) => {
     let body = '';
     for await (const c of req) body += c;
@@ -36,6 +38,7 @@ export function startFake({ port, key, whsec }) {
       if (!/^https?:\/\/\S+$/.test(p.get('cancel_url') || '')) bad.push('cancel_url');
       if (!(exp - now >= 30 * 60 && exp - now <= 24 * 3600)) bad.push('expires_at');
       if (bad.length) return send(400, { error: { type: 'invalid_request_error', message: `Invalid: ${bad.join(', ')}` } });
+      if (knobs.delay) await new Promise((r) => setTimeout(r, knobs.delay));
       const id = `cs_test_${crypto.randomBytes(14).toString('hex')}`;
       const s = {
         id,
@@ -60,6 +63,7 @@ export function startFake({ port, key, whsec }) {
       if (!s) return send(404, { error: { type: 'invalid_request_error', message: `No such checkout.session: ${m[1]}` } });
       if (m[2]) {
         if (req.method !== 'POST') return send(405, { error: { message: 'method' } });
+        if (knobs.failExpire) return send(500, { error: { type: 'api_error', message: 'Something went wrong on our end' } });
         if (s.status !== 'open') return send(400, { error: { type: 'invalid_request_error', message: 'Only Checkout Sessions with a status in ["open"] can be expired.' } });
         s.status = 'expired';
       } else if (req.method !== 'GET') return send(405, { error: { message: 'method' } });
@@ -78,6 +82,7 @@ export function startFake({ port, key, whsec }) {
   return {
     sessions,
     calls,
+    knobs,
     sign,
     hook,
     last: () => [...sessions.values()].pop(),

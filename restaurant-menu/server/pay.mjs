@@ -30,7 +30,15 @@ function stripe({ secretKey, webhookSecret, apiBase = 'https://api.stripe.com' }
     if (!res.ok) throw Object.assign(new Error(data?.error?.message || `payment company answered ${res.status}`), { status: res.status });
     return data;
   };
-  const seen = (s) => ({ id: s.id, paid: s.payment_status === 'paid', expired: s.status === 'expired', amount: s.amount_total, currency: String(s.currency || '').toLowerCase() });
+  // The amount in the bill's own money. Where the company lets a guest pay in theirs, older versions
+  // of its interface put the guest's amount on the page and ours under currency_conversion.
+  const seen = (s) => ({
+    id: s.id,
+    paid: s.payment_status === 'paid',
+    expired: s.status === 'expired',
+    amount: s.currency_conversion?.amount_total ?? s.amount_total,
+    currency: String(s.currency_conversion?.source_currency ?? s.currency ?? '').toLowerCase(),
+  });
   return {
     name: 'stripe',
     live: secretKey.startsWith('sk_live_') || secretKey.startsWith('rk_live_'),
@@ -43,7 +51,7 @@ function stripe({ secretKey, webhookSecret, apiBase = 'https://api.stripe.com' }
         success_url: successUrl,
         cancel_url: cancelUrl,
         client_reference_id: reference,
-        expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
+        expires_at: Math.floor(Date.now() / 1000) + 35 * 60, // the company wants at least half an hour; a few minutes more for clocks that differ
         line_items: { 0: { quantity: 1, price_data: { currency, unit_amount: amount, product_data: { name: title } } } },
         payment_intent_data: { description: title },
       });

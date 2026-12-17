@@ -32,6 +32,7 @@ import { ring, soundReady, unlockSound } from './sound';
 
 const errCode = (e: unknown) => (e as { code?: ServerError })?.code ?? 'server';
 const MUTE = 'offcafe.cashierMute';
+const SEEN_ALERTS = 'offcafe.cashierSeenAlerts';
 /** A bill paid in the last half hour stays in sight, so the cashier sees it was settled. */
 const JUST_PAID = 30 * 60 * 1000;
 
@@ -314,6 +315,25 @@ function BoardScreen({ keyValue, onDenied, onLeave }: { keyValue: string; onDeni
   const [notes, setNotes] = useState<Note[]>([]);
   const [ask, setAsk] = useState<Ask | null>(null);
   const [busy, setBusy] = useState<string>('');
+  // Payments that need a look stay on the screen until someone here says they have seen them.
+  const [seenAlerts, setSeenAlerts] = useState<number[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(SEEN_ALERTS) || '[]');
+      return Array.isArray(v) ? v.filter((x) => typeof x === 'number') : [];
+    } catch {
+      return [];
+    }
+  });
+  const alerts = (board?.alerts ?? []).filter((x) => !seenAlerts.includes(x.id));
+  const dismissAlert = (id: number) => {
+    const next = [...seenAlerts, id].slice(-200);
+    setSeenAlerts(next);
+    try {
+      localStorage.setItem(SEEN_ALERTS, JSON.stringify(next));
+    } catch {
+      /* kept for this visit only */
+    }
+  };
   const [, setTick] = useState(0);
 
   // "3 min ago" keeps moving while nothing else changes.
@@ -507,6 +527,26 @@ function BoardScreen({ keyValue, onDenied, onLeave }: { keyValue: string; onDeni
           {a('الطلب من الطاولات متوقف الآن (المنيو في وضع التصفح فقط من الإعدادات).', 'Ordering from tables is off right now (the menu is set to browsing only in Settings).')}
         </p>
       )}
+
+      {alerts.map((x) => (
+        <div key={x.id} data-testid="pay-alert" data-kind={x.kind} role="alert" className="flex shrink-0 items-center gap-3 bg-[#fde7e4] px-4 py-3 text-[15px] leading-relaxed text-[#8c1d18]">
+          <CreditCard size={20} className="shrink-0" />
+          <p className="min-w-0 flex-1">
+            {x.kind === 'refund'
+              ? `${a('طاولة', 'Table')} ${x.table}${a(': دُفع من الجوال', ': the phone payment took')} ${money(x.amount)} ${a(
+                  'زيادة عن الفاتورة (طلب أُلغي أو دُفع عند الكاشير أثناء الدفع). أرجِع هذا المبلغ للزبون من لوحة شركة الدفع.',
+                  'more than the bill (an order was cancelled or paid at the till meanwhile). Give that amount back to the guest from the payment company’s dashboard.',
+                )}`
+              : `${a('طاولة', 'Table')} ${x.table}${a(': وصلت دفعة من الجوال بمبلغ لا يطابق الفاتورة', ': a phone payment arrived for another amount than the bill')} (${money(x.amount)})${a(
+                  '، فبقيت الفاتورة مفتوحة. راجع لوحة شركة الدفع قبل إغلاقها.',
+                  ', so the bill stays open. Check the payment company’s dashboard before closing it.',
+                )}`}
+          </p>
+          <button type="button" onClick={() => dismissAlert(x.id)} className="h-10 shrink-0 rounded-full border border-[#8c1d18]/40 px-4 text-[14px] font-medium">
+            {a('تم الاطلاع', 'Seen')}
+          </button>
+        </div>
+      ))}
 
       {!board ? (
         <div className="grid flex-1 place-items-center text-muted">

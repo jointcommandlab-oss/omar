@@ -94,9 +94,9 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     ok(pub === 200, 'owner: entering the key on a fresh server publishes the menu as it stands, so tables can order');
     await o.getByRole('button', { name: 'رموز QR', exact: true }).click();
     const cards = o.getByTestId('qr-card');
-    await o.waitForFunction(() => [...document.querySelectorAll('[data-testid="qr-card"]')].some((c) => /#table-1-[a-z0-9]{6}$/.test(c.dataset.url || '')), null, { timeout: 8000 });
+    await o.waitForFunction(() => [...document.querySelectorAll('[data-testid="qr-card"]')].some((c) => /#table-1-[a-z0-9]{10}$/.test(c.dataset.url || '')), null, { timeout: 8000 });
     const urls = await cards.evaluateAll((els) => els.map((e) => e.dataset.url));
-    const linkOf = (n) => urls.find((u) => new RegExp(`#table-${n}-[a-z0-9]{6}$`).test(u));
+    const linkOf = (n) => urls.find((u) => new RegExp(`#table-${n}-[a-z0-9]{10}$`).test(u));
     ok(urls.length === 13 && urls[0] === BASE.replace(/\/$/, '/') && [1, 2, 3, 12].every(linkOf), `owner: QR tab shows a general code and 12 table codes, each table's link carrying its own code (${linkOf(1)})`);
     ok(new Set(urls).size === 13, 'owner: every code is different');
     ok((await o.getByTestId('table-ordering').innerText()).includes('يرسل طلبها إلى شاشة الكاشير'), 'owner: the tab says these codes send orders to the cashier screen');
@@ -109,7 +109,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await o.getByRole('alertdialog').getByRole('button', { name: 'رمز جديد' }).click();
     await o.waitForFunction((was) => document.querySelectorAll('[data-testid="qr-card"]')[12].dataset.url !== was, old12, { timeout: 8000 });
     const new12 = await cards.nth(12).getAttribute('data-url');
-    ok(/#table-12-[a-z0-9]{6}$/.test(new12) && new12 !== old12, 'owner: a table can be given a new code');
+    ok(/#table-12-[a-z0-9]{10}$/.test(new12) && new12 !== old12, 'owner: a table can be given a new code');
     ok((await fetch(`${BASE}api/table?code=${old12.split('-').pop()}`)).status === 404 && (await fetch(`${BASE}api/table?code=${new12.split('-').pop()}`)).status === 200, 'owner: the old code of that table no longer works, the new one does');
 
     // ============================================================ the cashier's iPad
@@ -357,6 +357,30 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await g6.getByRole('button', { name: /عرض الطلب/ }).first().click();
     ok((await g6.getByTestId('send-order').count()) === 0 && (await g6.getByText('اعرض الطلب على النادل').count()) === 1, 'guest: the general code (no table) keeps the earlier way: show the order to the waiter');
 
+    // ============================================================ a payment that needs the owner's eye
+    // Table 4 orders and opens a payment page; the cashier declines the order while the payment
+    // company cannot be reached to close that page; the guest pays it anyway.
+    const code4 = linkOf(4).split('-').pop();
+    const first4 = MENU.items.find((i) => i.id === 'i-avocado-toast');
+    await fetch(`${BASE}api/orders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code4, lines: [{ itemId: first4.id, qty: 1 }] }) });
+    await fetch(`${BASE}api/pay`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: BASE.replace(/\/$/, '') }, body: JSON.stringify({ code: code4 }) });
+    const s4 = fake.last();
+    ok(s4.title.includes('Table 4') && s4.success_url.startsWith(BASE), 'a payment page is open for table 4, returning to this site');
+    fake.knobs.failExpire = true;
+    const card4 = newCol.locator('[data-testid="order"][data-table="4"]');
+    await card4.waitFor({ timeout: 6000 });
+    await card4.getByRole('button', { name: 'رفض' }).click();
+    await c.getByRole('alertdialog').getByRole('button', { name: 'إلغاء الطلب' }).click();
+    await c.waitForFunction(() => !document.querySelector('[data-testid="order"][data-table="4"]'), null, { timeout: 15000 });
+    await fake.pay(s4.id, { hookUrl: HOOK });
+    fake.knobs.failExpire = false;
+    const alert4 = c.getByTestId('pay-alert');
+    await alert4.waitFor({ timeout: 8000 });
+    ok((await alert4.getAttribute('data-kind')) === 'refund' && (await alert4.innerText()).includes('طاولة 4') && num(await alert4.innerText().then((t) => t.split('الجوال')[1])) === first4.price, 'cashier: told in red that table 4 paid for an order that was declined, and how much to give back');
+    await shot(c, 't14-cashier-refund-alert.png');
+    await alert4.getByRole('button', { name: 'تم الاطلاع' }).click();
+    ok((await c.getByTestId('pay-alert').count()) === 0, 'cashier: the notice goes once someone says they have seen it');
+
     // ============================================================ the iPad the other way up; reload; lock
     await c.setViewportSize({ width: 820, height: 1180 });
     await c.waitForTimeout(400);
@@ -366,6 +390,7 @@ const MENU = JSON.parse(fs.readFileSync(path.join(APP, 'server', 'testing', 'men
     await c.reload({ waitUntil: 'load' });
     await board.waitFor({ timeout: 8000 });
     ok((await c.getByTestId('cashier-gate').count()) === 0 && (await c.getByTestId('paid-row').count()) >= 2, 'cashier: after a reload the iPad is still signed in and the board is as it was');
+    ok((await c.getByTestId('pay-alert').count()) === 0, 'cashier: a notice already seen does not come back after a reload');
     ok(Number(await board.getAttribute('data-rings')) === 0, 'cashier: a reload does not ring for orders already handled');
     await c.getByRole('button', { name: 'قفل الشاشة' }).click();
     await c.getByTestId('cashier-gate').waitFor({ timeout: 5000 });

@@ -5,7 +5,7 @@ import { idbGet, idbSet, session } from './db';
 import { errCode, inClaude, use, type ArtifactCap, type Assets, type Db, type DocSnap, type UserCap } from './claude';
 import { buildPageHtml, hasInlinePhotos, publicCopy, readBaked } from './page';
 import { dataUrlToBlob } from './image';
-import { getDraft, hasPublished, ownerKey, putDraft, putMenu, serverInfo, uploadPhoto } from './server';
+import { checkKey, getDraft, hasPublished, isToken, ownerKey, putDraft, putMenu, serverInfo, uploadPhoto } from './server';
 
 export type SaveState = 'saved' | 'saving' | 'error' | 'memory' | 'connecting' | 'offline' | 'readonly' | 'tooBig';
 export type Source = 'local' | 'published' | 'sample' | 'cloud' | 'baked';
@@ -424,13 +424,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const publishNow = useRef<() => Promise<void>>(async () => undefined);
   /** After the key is known: take the server's working copy if it is newer, else send this device's. */
   const syncServer = useCallback(async () => {
-    const key = ownerKey.get();
     if (cloud) return;
-    if (!key) {
+    if (!ownerKey.get()) {
       syncOn.current = false;
       setServerSync(false);
       return;
     }
+    // A device that still holds the key as it was typed swaps it for its token.
+    if (!isToken(ownerKey.get())) await checkKey(ownerKey.get());
+    const key = ownerKey.get();
     try {
       const remote = normalize(await getDraft(key));
       syncOn.current = true;

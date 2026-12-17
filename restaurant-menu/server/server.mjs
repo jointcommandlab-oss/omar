@@ -175,6 +175,8 @@ db.exec(`
     updated_at INTEGER NOT NULL
   );
 `);
+// Added after the first version of the payments table.
+if (!db.prepare('PRAGMA table_info(payments)').all().some((c) => c.name === 'refund')) db.exec('ALTER TABLE payments ADD COLUMN refund INTEGER NOT NULL DEFAULT 0');
 const sql = {
   latest: db.prepare('SELECT id, updated_at, saved_at, json FROM menus WHERE kind = ? ORDER BY id DESC LIMIT 1'),
   add: db.prepare('INSERT INTO menus (kind, updated_at, saved_at, json) VALUES (?, ?, ?, ?)'),
@@ -197,12 +199,15 @@ const sql = {
   recentCancelled: db.prepare("SELECT * FROM orders WHERE table_n = ? AND status = 'cancelled' AND paid_at IS NULL AND updated_at > ? ORDER BY id"),
   waiting: db.prepare("SELECT count(*) AS n FROM orders WHERE table_n = ? AND status = 'new' AND paid_at IS NULL"),
   board: db.prepare("SELECT * FROM orders WHERE created_at > ? OR (paid_at IS NULL AND status != 'cancelled' AND created_at > ?) ORDER BY id"),
-  payOrder: db.prepare('UPDATE orders SET paid_at = ?, paid_by = ?, payment_id = ?, updated_at = ? WHERE id = ? AND paid_at IS NULL'),
+  payOrder: db.prepare("UPDATE orders SET paid_at = ?, paid_by = ?, payment_id = ?, updated_at = ? WHERE id = ? AND paid_at IS NULL AND status != 'cancelled'"),
   addPayment: db.prepare('INSERT INTO payments (provider, session_id, url, table_n, order_ids, amount, currency, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
   payment: db.prepare('SELECT * FROM payments WHERE session_id = ?'),
   started: db.prepare("SELECT * FROM payments WHERE table_n = ? AND status = 'started' AND created_at > ? ORDER BY id DESC"),
   startedAll: db.prepare("SELECT * FROM payments WHERE status = 'started' ORDER BY id LIMIT 40"),
   setPayment: db.prepare('UPDATE payments SET status = ?, updated_at = ? WHERE id = ?'),
+  setRefund: db.prepare('UPDATE payments SET refund = ? WHERE id = ?'),
+  // Payments the owner has to look at: money taken beyond the bill, or for another amount than the bill.
+  alerts: db.prepare("SELECT id, table_n, status, amount, refund, updated_at FROM payments WHERE updated_at > ? AND (refund > 0 OR status = 'failed') ORDER BY id"),
 };
 /** The menu guests download, ready to send; rebuilt when the owner publishes. */
 let live = null;
@@ -321,23 +326,32 @@ function tokenRole(bearer) {
   return null;
 }
 
-// Wrong keys: ten tries in a quarter of an hour for one address, then wait.
+// Wrong keys: ten tries in a quarter of an hour for one network, then wait. And a ceiling for
+// all networks together: checking a key is slow on purpose, and a crowd of addresses must not
+// be able to keep the server busy with it. Devices that hold a token are not held up by either.
 const tries = new Map();
 const WINDOW = 15 * 60 * 1000;
+const CROWD = 300;
+let crowd = { count: 0, until: 0 };
 const blocked = (ip) => {
+  const now = Date.now();
+  if (now <= crowd.until && crowd.count >= CROWD) return Math.ceil((crowd.until - now) / 1000);
   const t = tries.get(ip);
   if (!t) return 0;
-  if (Date.now() > t.until) {
+  if (now > t.until) {
     tries.delete(ip);
     return 0;
   }
-  return t.count >= 10 ? Math.ceil((t.until - Date.now()) / 1000) : 0;
+  return t.count >= 10 ? Math.ceil((t.until - now) / 1000) : 0;
 };
 const missed = (ip) => {
+  const now = Date.now();
+  if (now > crowd.until) crowd = { count: 0, until: now + WINDOW };
+  crowd.count++;
   const t = tries.get(ip);
-  if (t && Date.now() <= t.until) t.count++;
-  else tries.set(ip, { count: 1, until: Date.now() + WINDOW });
-  if (tries.size > 5000) for (const [k, v] of tries) if (Date.now() > v.until) tries.delete(k);
+  if (t && now <= t.until) t.count++;
+  else tries.set(ip, { count: 1, until: now + WINDOW });
+  if (tries.size > 5000) for (const [k, v] of tries) if (now > v.until) tries.delete(k);
 };
 
 // ---------------------------------------------------------------- answers
@@ -498,7 +512,8 @@ const touch = () => {
 
 // A table's code is the part of its QR link that only someone at the table has.
 const CODE_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
-const newTableCode = () => Array.from({ length: 6 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
+// Ten characters: far too many to try, whatever the rate.
+const newTableCode = () => Array.from({ length: 10 }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
 function setTableCode(n) {
   for (;;) {
     const code = newTableCode();
@@ -546,28 +561,48 @@ function tableState(n) {
   };
 }
 
-/** A payment is settled once: its orders become paid, together. */
+/** A payment page still stands while every order it was opened for is unpaid and not cancelled. */
+const stands = (row) =>
+  JSON.parse(row.order_ids).every((id) => {
+    const o = sql.order.get(id);
+    return o && !o.paid_at && o.status !== 'cancelled';
+  });
+
+/**
+ * A payment is settled once. Its orders that are still open become paid, together. If the bill
+ * changed while the guest was paying (an order cancelled, the bill closed at the till), what
+ * was paid beyond the open orders is kept on the payment as money to give back: the log says
+ * so, and so does the cashier screen.
+ */
 function settle(row) {
   const now = Date.now();
+  const open = JSON.parse(row.order_ids)
+    .map((id) => sql.order.get(id))
+    .filter((o) => o && !o.paid_at && o.status !== 'cancelled');
+  const refund = row.amount - open.reduce((sum, o) => sum + o.total, 0);
   db.exec('BEGIN');
   try {
     sql.setPayment.run('paid', now, row.id);
-    let closed = 0;
-    for (const id of JSON.parse(row.order_ids)) closed += Number(sql.payOrder.run(now, 'online', row.id, now, id).changes);
+    if (refund > 0) sql.setRefund.run(refund, row.id);
+    for (const o of open) sql.payOrder.run(now, 'online', row.id, now, o.id);
     db.exec('COMMIT');
-    if (!closed) console.error(`payment ${row.id} (table ${row.table_n}, ${row.amount} ${row.currency}): paid online, but its orders were already closed. Refund it from the payment company's dashboard.`);
   } catch (e) {
     db.exec('ROLLBACK');
     throw e;
   }
+  if (refund > 0)
+    console.error(`payment ${row.id} (table ${row.table_n}): ${row.amount} ${row.currency} was paid online, ${refund} of it for orders that were cancelled or already paid. Give that back from the payment company's dashboard.`);
   touch();
+  // Any other page still open for this table is for a bill that no longer exists.
+  dropPages(row.table_n).catch((e) => console.error(`closing payment pages of table ${row.table_n}: ${e.message}`));
 }
 /** What the payment company says about one of our payment pages. */
 function seenPayment(info) {
   const row = sql.payment.get(info.id);
-  if (!row || row.status !== 'started') return;
+  // A page given up on can still turn out paid (a slow way of paying): the money counts all the same.
+  if (!row || !(row.status === 'started' || (row.status === 'expired' && info.paid))) return;
   if (info.paid) {
-    if (info.amount === row.amount && (!info.currency || info.currency === row.currency)) settle(row);
+    if (info.amount === row.amount && info.currency === row.currency) settle(row);
     else {
       sql.setPayment.run('failed', Date.now(), row.id);
       console.error(`payment ${row.id}: paid ${info.amount} ${info.currency}, expected ${row.amount} ${row.currency}; not settled`);
@@ -576,15 +611,16 @@ function seenPayment(info) {
   } else if (info.expired) sql.setPayment.run('expired', Date.now(), row.id);
 }
 /**
- * A table's bill changed hands at the till, or one of its orders was cancelled: payment pages
- * still open for it are closed at the payment company, so nobody pays a bill that is settled.
+ * A table's bill is about to change (closed at the till, an order cancelled, a new page asked
+ * for): payment pages still open for it are closed at the payment company, so that nobody pays
+ * a bill that no longer stands. One that turns out to be paid already settles its orders here.
  */
 async function dropPages(n) {
   if (!pay) return;
   for (const row of sql.started.all(n, 0)) {
     try {
       await pay.expire(row.session_id);
-      sql.setPayment.run('expired', Date.now(), row.id);
+      if (sql.payment.get(row.session_id)?.status === 'started') sql.setPayment.run('expired', Date.now(), row.id);
     } catch {
       // It would not close: it may just have been paid. Ask, and settle if so.
       try {
@@ -597,6 +633,7 @@ async function dropPages(n) {
 }
 // Open payment pages are asked about now and then, so a payment is confirmed even when the
 // guest closes the page before coming back, and even without the company's signed message.
+// A page that could not be closed when its bill changed is closed here, as soon as it can be.
 if (pay) {
   let asking = false;
   setInterval(async () => {
@@ -606,19 +643,56 @@ if (pay) {
       for (const row of sql.startedAll.all()) {
         try {
           seenPayment(await pay.status(row.session_id));
-          // A page lives half an hour: one that is older and still unpaid is over.
-          if (Date.now() - row.created_at > 45 * 60 * 1000 && sql.payment.get(row.session_id)?.status === 'started') sql.setPayment.run('expired', Date.now(), row.id);
+          const now = sql.payment.get(row.session_id);
+          if (now?.status !== 'started') continue;
+          // Still open at the company: not for long if its bill has changed, or its half hour is over.
+          if (!stands(now) || Date.now() - row.created_at > 45 * 60 * 1000) {
+            await pay.expire(row.session_id);
+            if (sql.payment.get(row.session_id)?.status === 'started') sql.setPayment.run('expired', Date.now(), row.id);
+          }
         } catch {
           // The company could not be reached, or no longer knows the page: next round, but not for ever
           // (no page lives longer than a day).
           if (Date.now() - row.created_at > 24 * 3600 * 1000) sql.setPayment.run('expired', Date.now(), row.id);
         }
       }
+    } catch (e) {
+      console.error(`asking about payments: ${e.message}`);
     } finally {
       asking = false;
     }
   }, Number(process.env.PAY_ASK_EVERY_MS) || 20_000).unref();
 }
+
+// One thing at a time per table for what changes its bill together with the payment company:
+// opening a payment page, cancelling an order, closing the bill. Each waits for the one before.
+const lanes = new Map();
+function lane(n, job) {
+  const run = (lanes.get(n) ?? Promise.resolve()).then(job);
+  const tail = run.catch(() => undefined);
+  lanes.set(n, tail);
+  tail.then(() => lanes.get(n) === tail && lanes.delete(n));
+  return run;
+}
+
+// Where guests reach this site, as the owner's QR page knows it (the address in the printed
+// codes). A guest who has paid is sent back to one of these addresses and nowhere else.
+let bases = JSON.parse(sql.getMeta.get('bases')?.value ?? '[]');
+function keepBase(text) {
+  let u;
+  try {
+    u = new URL(String(text));
+  } catch {
+    return;
+  }
+  if (!/^https?:$/.test(u.protocol) || u.username || u.password) return;
+  const base = `${u.origin}${u.pathname}`;
+  if (bases[bases.length - 1] === base) return;
+  bases = [...bases.filter((b) => b !== base), base].slice(-6);
+  sql.setMeta.run('bases', JSON.stringify(bases));
+}
+/** The site's address to return a guest to: the one they came by if it is one of ours, else the latest. */
+const baseFor = (origin) => bases.findLast((b) => b.startsWith(`${origin}/`)) ?? bases[bases.length - 1] ?? null;
 
 // So that nobody floods the kitchen or guesses table codes: a few tries per address in a while.
 const counts = new Map();
@@ -651,7 +725,24 @@ async function bodyOf(req, res) {
 
 // ---------------------------------------------------------------- requests
 
-const ipOf = (req) => (TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?';
+/** The network an address is in: itself for IPv4; for IPv6 its /64, since one home or phone has all of that to hop around in. */
+function netOf(ip) {
+  const v4 = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(ip);
+  if (v4) return v4[1];
+  if (!ip.includes(':')) return ip;
+  const [head, tail] = ip.split('::');
+  const h = head ? head.split(':') : [];
+  const t = tail ? tail.split(':') : [];
+  const groups = tail === undefined ? h : [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t];
+  return `${groups
+    .slice(0, 4)
+    .map((g) => g.toLowerCase().replace(/^0+(?=.)/, ''))
+    .join(':')}::/64`;
+}
+/** Who is asking, for the limits: the network of the request's address. */
+const ipOf = (req) => netOf(((TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?').slice(0, 64));
+/** A code that belongs to no table. Wrong codes are counted; past the count the answer is "slow down". */
+const noTable = (req, res) => (allowed('guess', ipOf(req), 40, 600_000) ? json(res, 404, { error: 'no_table' }) : json(res, 429, { error: 'slow_down' }));
 
 /**
  * Requests from the admin panel carry the owner key, those from the cashier screen the cashier
@@ -699,16 +790,15 @@ async function handle(req, res) {
 
     // ----- guests at a table (the code from the table's QR link stands for the table)
     if (p === '/api/table' && get) {
-      const ip = ipOf(req);
       const n = tableOf(url.searchParams.get('code'));
-      if (!n) return allowed('guess', ip, 30, 600_000) ? json(res, 404, { error: 'no_table' }) : json(res, 429, { error: 'slow_down' });
+      if (!n) return noTable(req, res);
       return json(res, 200, tableState(n));
     }
     if (p === '/api/orders' && req.method === 'POST') {
       const body = await bodyOf(req, res);
       if (!body) return;
       const n = tableOf(body.code);
-      if (!n) return json(res, 404, { error: 'no_table' });
+      if (!n) return noTable(req, res);
       if (!canOrder()) return json(res, 409, { error: 'ordering_off' });
       // By table, not by address: everyone on the café's Wi-Fi comes from the same address.
       if (!allowed('order', n, 15, 600_000) || !allowed('orders', ipOf(req), 400, 600_000) || sql.waiting.get(n).n >= 8) return json(res, 429, { error: 'slow_down' });
@@ -723,38 +813,54 @@ async function handle(req, res) {
       const body = await bodyOf(req, res);
       if (!body) return;
       const n = tableOf(body.code);
-      if (!n) return json(res, 404, { error: 'no_table' });
+      if (!n) return noTable(req, res);
       if (!pay) return json(res, 409, { error: 'pay_off' });
-      // The guest comes back to the page they left: this site's own address, nobody else's. The
-      // table's code rides along, so the bill opens even if the payment page returns in another browser.
-      const origin = String(req.headers.origin || '');
-      if (!/^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/.test(origin) || new URL(origin).host !== String(req.headers.host || '')) return json(res, 400, { error: 'bad_request' });
-      const back = typeof body.path === 'string' && /^\/[\w.~/-]{0,200}$/.test(body.path) && !body.path.includes('//') ? body.path : '/';
+      // After paying, the guest comes back to this site's own address as the owner's QR page gave it,
+      // never to an address taken from the request. The table's code rides along, so the bill opens
+      // even if the payment page returns in another browser.
+      const base = baseFor(String(req.headers.origin || ''));
+      if (!base) return json(res, 409, { error: 'pay_off' });
       if (!allowed('pay', n, 20, 600_000)) return json(res, 429, { error: 'slow_down' });
-      const now = Date.now();
-      const due = sql.due.all(n, now - SITTING);
-      const amount = due.reduce((sum, r) => sum + r.total, 0);
-      if (!due.length || amount < pay.least) return json(res, 422, { error: 'nothing_to_pay' });
-      const ids = JSON.stringify(due.map((r) => r.id));
-      // The same bill asked for again within the life of its page: the same page.
-      const again = sql.started.all(n, now - 25 * 60 * 1000).find((r) => r.order_ids === ids && r.amount === amount);
-      if (again) return json(res, 200, { url: again.url });
-      try {
-        const name = live?.menu?.settings?.name;
-        const title = `${name?.en || name?.ar || 'Menu'} · Table ${n}`;
-        const page = await pay.create({ amount, currency: CURRENCY, title, reference: `table-${n}-${due[0].id}`, successUrl: `${origin}${back}#paid-${body.code}`, cancelUrl: `${origin}${back}#bill-${body.code}` });
-        sql.addPayment.run(pay.name, page.id, page.url, n, ids, amount, CURRENCY, 'started', now, now);
-        return json(res, 200, { url: page.url });
-      } catch (e) {
-        console.error(`payment page for table ${n}: ${e.message}`);
-        return json(res, 502, { error: 'pay_failed' });
-      }
+      return lane(n, async () => {
+        const bill = () => {
+          const due = sql.due.all(n, Date.now() - SITTING);
+          return { due, amount: due.reduce((sum, r) => sum + r.total, 0), ids: JSON.stringify(due.map((r) => r.id)) };
+        };
+        let b = bill();
+        if (!b.due.length || b.amount < pay.least) return json(res, 422, { error: 'nothing_to_pay' });
+        // The same bill asked for again within the life of its page: the same page.
+        const again = sql.started.all(n, Date.now() - 25 * 60 * 1000).find((r) => r.order_ids === b.ids && r.amount === b.amount);
+        if (again) return json(res, 200, { url: again.url });
+        // A page opened for an earlier state of the bill must not stay payable beside the new one.
+        await dropPages(n);
+        if (sql.started.all(n, 0).length) return json(res, 502, { error: 'pay_failed' });
+        b = bill(); // closing those pages may have found one of them paid
+        if (!b.due.length || b.amount < pay.least) return json(res, 422, { error: 'nothing_to_pay' });
+        try {
+          const name = live?.menu?.settings?.name;
+          const title = `${name?.en || name?.ar || 'Menu'} · Table ${n}`;
+          const page = await pay.create({
+            amount: b.amount,
+            currency: CURRENCY,
+            title,
+            reference: `table-${n}-${b.due[0].id}`,
+            successUrl: `${base}?paid=${body.code}#paid-${body.code}`,
+            cancelUrl: `${base}?bill=${body.code}#bill-${body.code}`,
+          });
+          const now = Date.now();
+          sql.addPayment.run(pay.name, page.id, page.url, n, b.ids, b.amount, CURRENCY, 'started', now, now);
+          return json(res, 200, { url: page.url });
+        } catch (e) {
+          console.error(`payment page for table ${n}: ${e.message}`);
+          return json(res, 502, { error: 'pay_failed' });
+        }
+      });
     }
     if (p === '/api/pay/check' && req.method === 'POST') {
       const body = await bodyOf(req, res);
       if (!body) return;
       const n = tableOf(body.code);
-      if (!n) return json(res, 404, { error: 'no_table' });
+      if (!n) return noTable(req, res);
       if (pay && allowed('check', n, 60, 600_000))
         for (const row of sql.started.all(n, Date.now() - 3 * 3600 * 1000)) {
           try {
@@ -785,20 +891,34 @@ async function handle(req, res) {
       if (req.headers['if-none-match'] === etag) return send(res, 304, '', { ETag: etag, 'Cache-Control': 'no-store' });
       const now = Date.now();
       const orders = sql.board.all(now - 18 * 3600 * 1000, now - 3 * 24 * 3600 * 1000).map(orderOut);
-      return json(res, 200, { version, now, ordering: canOrder(), published: !!live, pay: pay ? { online: true, test: !pay.live } : { online: false }, orders }, { ETag: etag });
+      // Payments that need the owner's eye: money taken beyond the bill (to give back), or for another amount than the bill.
+      const alerts = sql.alerts
+        .all(now - 24 * 3600 * 1000)
+        .map((r) => ({ id: r.id, table: r.table_n, kind: r.status === 'failed' ? 'mismatch' : 'refund', amount: r.status === 'failed' ? r.amount : r.refund, at: r.updated_at }));
+      return json(res, 200, { version, now, ordering: canOrder(), published: !!live, pay: pay ? { online: true, test: !pay.live } : { online: false }, orders, alerts }, { ETag: etag });
     }
     const one = /^\/api\/staff\/orders\/(\d{1,12})$/.exec(p);
     if (one && req.method === 'POST') {
       if (!staffOnly(req, res)) return;
       const body = await bodyOf(req, res);
       if (!body) return;
-      const row = sql.order.get(Number(one[1]));
-      if (!row) return json(res, 404, { error: 'not_found' });
-      if (!NEXT[row.status]?.includes(body.status) || (row.paid_at && body.status === 'cancelled')) return json(res, 409, { error: 'not_allowed', status: row.status });
-      sql.setStatus.run(body.status, Date.now(), row.id);
-      touch();
-      if (body.status === 'cancelled') await dropPages(row.table_n);
-      return json(res, 200, orderOut(sql.order.get(row.id)));
+      const id = Number(one[1]);
+      const first = sql.order.get(id);
+      if (!first) return json(res, 404, { error: 'not_found' });
+      const apply = () => {
+        const row = sql.order.get(id);
+        if (!NEXT[row.status]?.includes(body.status) || (row.paid_at && body.status === 'cancelled')) return json(res, 409, { error: 'not_allowed', status: row.status });
+        sql.setStatus.run(body.status, Date.now(), row.id);
+        touch();
+        return json(res, 200, orderOut(sql.order.get(row.id)));
+      };
+      if (body.status !== 'cancelled') return apply();
+      // Cancelling changes the bill. First the payment pages open for it are closed: one that was
+      // paid a second ago settles the order instead, and a paid order is not cancelled.
+      return lane(first.table_n, async () => {
+        await dropPages(first.table_n);
+        return apply();
+      });
     }
     // Closing a table: its unpaid orders were paid at the till, or are struck off.
     const close = /^\/api\/staff\/tables\/(\d{1,4})\/(paid|void)$/.exec(p);
@@ -806,17 +926,20 @@ async function handle(req, res) {
       if (!staffOnly(req, res)) return;
       const body = await bodyOf(req, res);
       if (!body) return;
-      // First the payment pages still open for this table: one paid a second ago settles the bill itself.
-      await dropPages(Number(close[1]));
-      const now = Date.now();
-      // The same orders the board shows for this table (the last three days), not older leftovers.
-      const due = sql.due.all(Number(close[1]), now - 3 * 24 * 3600 * 1000);
-      for (const r of due) {
-        if (close[2] === 'paid') sql.payOrder.run(now, body.by === 'card' ? 'card' : 'cash', null, now, r.id);
-        else sql.setStatus.run('cancelled', now, r.id);
-      }
-      if (due.length) touch();
-      return json(res, 200, { ok: true, count: due.length });
+      const n = Number(close[1]);
+      return lane(n, async () => {
+        // First the payment pages still open for this table: one paid a second ago settles the bill itself.
+        await dropPages(n);
+        const now = Date.now();
+        // The same orders the board shows for this table (the last three days), not older leftovers.
+        const due = sql.due.all(n, now - 3 * 24 * 3600 * 1000);
+        for (const r of due) {
+          if (close[2] === 'paid') sql.payOrder.run(now, body.by === 'card' ? 'card' : 'cash', null, now, r.id);
+          else sql.setStatus.run('cancelled', now, r.id);
+        }
+        if (due.length) touch();
+        return json(res, 200, { ok: true, count: due.length });
+      });
     }
 
     // ----- the tables and their codes (the owner)
@@ -827,6 +950,8 @@ async function handle(req, res) {
       if (!body) return;
       const upTo = Number(body.upTo);
       if (!Number.isInteger(upTo) || upTo < 1 || upTo > 300) return json(res, 422, { error: 'bad_request' });
+      // The address the QR codes are made with is where guests reach the site (and return to after paying).
+      keepBase(typeof body.base === 'string' && body.base ? body.base : `${String(req.headers.origin || '')}/`);
       for (let n = 1; n <= upTo; n++) if (!sql.tableByN.get(n)) setTableCode(n);
       return json(res, 200, { tables: sql.tables.all() });
     }

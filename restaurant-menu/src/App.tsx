@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { DataProvider, useData } from './lib/store';
 import { LangProvider } from './lib/i18n';
 import { CartProvider } from './lib/cart';
-import { TableProvider } from './lib/table';
+import { billFromUrl, TableProvider } from './lib/table';
 import { AIProvider } from './lib/ai';
 import { palette } from './lib/themes';
 import Guest from './components/Guest';
@@ -61,7 +61,7 @@ function Shell() {
           <Cashier />
         </Suspense>
       ) : (
-        <Guest fullMenu={hash === 'menu'} bill={/^paid(-|$)/.test(hash) ? 'paid' : /^bill(-|$)/.test(hash) ? 'open' : null} />
+        <Guest fullMenu={hash === 'menu'} bill={billFromUrl()?.what ?? null} />
       )}
     </>
   );

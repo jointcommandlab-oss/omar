@@ -136,14 +136,14 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   ok((await api('/api/tables', { key: code })).status === 403, 'the cashier code cannot read the tables’ codes');
 
   // ------------------------------------------------------------ tables and their codes
-  let t = await api('/api/tables', { method: 'POST', key: ownerTok, body: { upTo: 12 } });
+  let t = await api('/api/tables', { method: 'POST', key: ownerTok, body: { upTo: 24, base: `${BASE}/` } });
   const codes = new Map((t.data?.tables || []).map((x) => [x.n, x.code]));
-  ok(t.status === 200 && codes.size === 12 && [...codes.values()].every((c) => /^[a-z0-9]{6}$/.test(c)) && new Set(codes.values()).size === 12, 'the owner gets a code of six characters for each of 12 tables, all different');
-  t = await api('/api/tables', { method: 'POST', key: ownerTok, body: { upTo: 12 } });
+  ok(t.status === 200 && codes.size === 24 && [...codes.values()].every((c) => /^[a-z0-9]{10}$/.test(c)) && new Set(codes.values()).size === 24, 'the owner gets a code of ten characters for each of 24 tables, all different');
+  t = await api('/api/tables', { method: 'POST', key: ownerTok, body: { upTo: 24, base: `${BASE}/` } });
   ok(t.data.tables.every((x) => codes.get(x.n) === x.code), 'asking again keeps the codes (printed QR codes stay valid)');
   ok((await api('/api/tables', { method: 'POST', key: ownerTok, body: { upTo: 9999 } })).status === 422, 'a silly number of tables is refused');
   const C = (n) => codes.get(n);
-  ok((await api('/api/table?code=zzzzzz', { ip: freshIp() })).status === 404, 'a code that belongs to no table: not found');
+  ok((await api('/api/table?code=zzzzzzzzzz', { ip: freshIp() })).status === 404, 'a code that belongs to no table: not found');
   ok((await api('/api/table?code=' + encodeURIComponent("' OR 1=1 --"), { ip: freshIp() })).status === 404, 'a code that is not a code: not found');
 
   // ------------------------------------------------------------ ordering needs a published menu
@@ -193,7 +193,7 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   await bad([{ itemId: 'i-off-dynamite', qty: 1, choices: { 'g-protein': ['o-chicken', 'o-shrimp'] } }], 'bad_choice');
   await bad([{ itemId: 'i-avocado-toast', qty: 1, choices: { 'g-protein': ['o-chicken'] } }], 'bad_choice');
   await bad([{ itemId: burger.id, qty: 1, choices: { 'g-burger-extras': ['o-nope'] } }], 'bad_choice');
-  ok((await api('/api/orders', { method: 'POST', body: { code: 'zzzzzz', lines: [{ itemId: 'i-avocado-toast', qty: 1 }] } })).status === 404, 'an order with a wrong table code: not found');
+  ok((await api('/api/orders', { method: 'POST', body: { code: 'zzzzzzzzzz', lines: [{ itemId: 'i-avocado-toast', qty: 1 }] } })).status === 404, 'an order with a wrong table code: not found');
   ok((await api('/api/orders', { method: 'POST', body: '{"code":', headers: { 'Content-Type': 'application/json' } })).status === 400, 'a body that is not JSON: refused');
   ok((await api('/api/orders', { method: 'POST', body: { code: C(2), lines: [{ itemId: 'i-avocado-toast', qty: 1, note: 'x'.repeat(70000) }] } })).status === 413, 'a huge body: refused');
   ok((await api('/api/table?code=' + C(2))).data.orders.length === 0, 'none of the refused orders was kept');
@@ -222,25 +222,25 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   ok((await api('/api/table?code=' + C(1))).data.due === due1, `table 1 owes both orders: ${due1} fils`);
 
   // ------------------------------------------------------------ paying: the page
-  let p = await api('/api/pay', { method: 'POST', body: { code: C(1) } });
-  ok(p.status === 400, 'a payment page is not opened for a request that does not come from this site (no Origin)');
+  let p = await api('/api/pay', { method: 'POST', body: { code: 'zzzzzzzzzz' }, headers: ORIGIN });
+  ok(p.status === 404 && fake.sessions.size === 0, 'no payment page for a wrong table code');
   p = await api('/api/pay', { method: 'POST', body: { code: C(1) }, headers: { Origin: 'https://evil.example' } });
-  ok(p.status === 400 && fake.sessions.size === 0, 'nor for another site’s Origin: the guest could be sent elsewhere after paying');
-  p = await api('/api/pay', { method: 'POST', body: { code: 'zzzzzz' }, headers: ORIGIN });
-  ok(p.status === 404, 'nor for a wrong table code');
-  p = await api('/api/pay', { method: 'POST', body: { code: C(1), path: '/' }, headers: ORIGIN });
   let s1 = fake.last();
+  ok(
+    p.status === 200 && s1.success_url === `${BASE}/?paid=${C(1)}#paid-${C(1)}` && s1.cancel_url === `${BASE}/?bill=${C(1)}#bill-${C(1)}`,
+    'whatever address a request claims to come from, the guest is sent back to this site’s own address (the one the owner’s QR page gave), at the table’s bill',
+  );
+  p = await api('/api/pay', { method: 'POST', body: { code: C(1) }, headers: { Origin: 'http://a:99999' } });
+  ok(p.status === 200 && p.data.url === s1.url, 'a nonsense Origin does no harm');
+  p = await api('/api/pay', { method: 'POST', body: { code: C(1) }, headers: ORIGIN });
   ok(p.status === 200 && p.data.url === s1.url && /^https:\/\//.test(p.data.url), 'table 1 gets a payment page on the payment company’s site');
   ok(s1.amount_total === due1 && s1.currency === 'aed', `the page is for exactly what the table owes: ${s1.amount_total} fils, in dirhams`);
-  ok(s1.success_url === `${BASE}/#paid-${C(1)}` && s1.cancel_url === `${BASE}/#bill-${C(1)}`, 'after paying the guest comes back to this site, at the table’s bill; after cancelling, likewise');
   ok(/Table 1/.test(s1.title) && /OFF/i.test(s1.title), `the page is titled with the café and the table: "${s1.title}"`);
   const made = fake.calls.find((c) => c.method === 'POST' && c.path === '/v1/checkout/sessions');
   ok(!/payment_method_types/.test(made.body), 'payment methods are left to the company’s dashboard (cards, Apple Pay, Google Pay)');
   const again = await api('/api/pay', { method: 'POST', body: { code: C(1), path: '/' }, headers: ORIGIN });
   ok(again.data.url === s1.url && fake.sessions.size === 1, 'asking again for the same bill gives the same page (no pile of pages)');
   ok((await api('/api/table?code=' + C(1))).data.due === due1, 'opening the page pays nothing by itself');
-  p = await api('/api/pay', { method: 'POST', body: { code: C(1), path: '//evil.example/x' }, headers: ORIGIN });
-  ok(p.data.url === s1.url, '(a strange path is ignored)');
 
   // ------------------------------------------------------------ paying: the signed message
   const payload = JSON.stringify({ id: 'evt_x', type: 'checkout.session.completed', data: { object: { ...s1, status: 'complete', payment_status: 'paid' } } });
@@ -280,6 +280,8 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   s = await page(6);
   ok((await fake.pay(s.id, { hookUrl: HOOK, amount: 100 })) === 200 && (await dueOf(6)) === 3000, 'a payment of another amount than the bill does not settle it');
   ok(/payment \d+: paid 100 aed, expected 3000 aed/.test(log), 'and the server’s log says so, for the owner to look into');
+  let al = (await api('/api/staff/orders', { key: staffTok })).data.alerts;
+  ok(al.some((x) => x.table === 6 && x.kind === 'mismatch' && x.amount === 3000), 'and the cashier screen is told: a payment for another amount than table 6’s bill');
   const s6 = await page(6);
   ok(s6 && s6.id !== s.id && s6.amount_total === 3000, 'the table can open a fresh page for the right amount');
   await fake.pay(s6.id, { hookUrl: HOOK });
@@ -294,12 +296,8 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   await order(7);
   const s7b = await page(7);
   ok(s7b.id !== s7.id && s7b.amount_total === 6000, 'another order on the table: a new page for the new total');
-  await fake.pay(s7.id, { hookUrl: HOOK });
-  ok((await dueOf(7)) === 3000, 'paying the earlier page settles the orders it was for; the later order is still due');
-  st = (await api('/api/table?code=' + C(7))).data;
-  const s7c = await page(7);
-  ok(s7c.amount_total === 3000 && s7c.id !== s7b.id, 'the next page is for what is left only');
-  await fake.pay(s7c.id, { hookUrl: HOOK });
+  ok(fake.sessions.get(s7.id).status === 'expired', 'and the page for the earlier total is closed at the company, so the first order cannot be paid twice');
+  await fake.pay(s7b.id, { hookUrl: HOOK });
   ok((await dueOf(7)) === 0, 'paid in full');
 
   // ------------------------------------------------------------ the till: cash, card, void
@@ -344,6 +342,68 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   st = (await api('/api/table?code=' + C(10))).data;
   ok(st.due === 0 && st.orders[0].paidBy === 'online' && c.data.count === 0, 'the guest paid online a moment before the cashier pressed "cash": the bill is settled once, as paid online');
 
+  // ------------------------------------------------------------ races and outages around a payment page
+  const payNow = (n) => api('/api/pay', { method: 'POST', body: { code: C(n) }, headers: ORIGIN });
+  const pagesOf = (n) => [...fake.sessions.values()].filter((x) => x.client_reference_id?.startsWith(`table-${n}-`));
+  await order(13);
+  fake.knobs.delay = 150;
+  const [pa, pb] = await Promise.all([payNow(13), payNow(13)]);
+  ok(pa.status === 200 && pa.data.url === pb.data.url && pagesOf(13).length === 1, 'two phones at one table press "Pay now" at the same moment: one page, the same for both');
+
+  const c14 = await order(14);
+  await order(14);
+  const opening = payNow(14);
+  await wait(30);
+  const cancelling = move(c14, 'cancelled');
+  const [opened, cancelled14] = await Promise.all([opening, cancelling]);
+  fake.knobs.delay = 0;
+  ok(opened.status === 200 && cancelled14.status === 200 && pagesOf(14).length === 1 && pagesOf(14)[0].status === 'expired', 'an order is cancelled while a page for the bill is being made: that page is closed, the guest is not charged for the cancelled order');
+  ok((await page(14)).amount_total === 3000, 'the next page is for the order that remains');
+
+  const c15 = await order(15);
+  await order(15);
+  const s15 = await page(15);
+  fake.knobs.failExpire = true;
+  ok((await move(c15, 'cancelled')).status === 200 && fake.sessions.get(s15.id).status === 'open', 'the company cannot be reached to close a page: the order is cancelled all the same');
+  ok((await payNow(15)).status === 502 && pagesOf(15).length === 1, 'and no second page is opened while the first could still be paid');
+  await fake.pay(s15.id, { hookUrl: HOOK });
+  st = (await api('/api/table?code=' + C(15))).data;
+  ok(st.due === 0 && st.orders.find((x) => x.id === c15).status === 'cancelled' && !st.orders.find((x) => x.id === c15).paidAt && st.orders.find((x) => x.id !== c15).paidBy === 'online', 'the guest pays that page after all: the order that stands is paid, the cancelled one is not marked paid');
+  al = (await api('/api/staff/orders', { key: staffTok })).data.alerts;
+  ok(al.some((x) => x.table === 15 && x.kind === 'refund' && x.amount === 3000) && /Give that back/.test(log), 'and the cashier screen and the log say 30.00 was paid too much and is to be given back');
+  // Left open on purpose: after the restart further down, the server closes it by itself.
+  const c16 = await order(16);
+  await order(16);
+  const s16 = await page(16);
+  await move(c16, 'cancelled');
+  fake.knobs.failExpire = false;
+  ok(fake.sessions.get(s16.id).status === 'open', '(table 16: a page for a bill that has changed is still open at the company)');
+
+  const c17 = await order(17);
+  const s17 = await page(17);
+  await fake.pay(s17.id); // paid; the server has not heard
+  ok((await move(c17, 'cancelled')).status === 409 && (await api('/api/table?code=' + C(17))).data.orders[0].paidBy === 'online', 'the guest has paid but the server has not heard yet, and the cashier presses cancel: the payment is found first, and a paid order is not cancelled');
+
+  await order(18);
+  const s18 = await page(18);
+  await fake.lapse(s18.id, { hookUrl: HOOK });
+  Object.assign(fake.sessions.get(s18.id), { status: 'complete', payment_status: 'paid' });
+  ok((await fake.hook(HOOK, 'checkout.session.async_payment_succeeded', fake.sessions.get(s18.id))) === 200 && (await dueOf(18)) === 0, 'a page that had run out turns out paid after all (a slow way of paying): the bill is settled');
+
+  await order(19);
+  const s19 = await page(19);
+  await fake.lapse(s19.id, { hookUrl: HOOK });
+  await close(19, 'paid', staffTok, 'cash');
+  Object.assign(fake.sessions.get(s19.id), { status: 'complete', payment_status: 'paid' });
+  await fake.hook(HOOK, 'checkout.session.async_payment_succeeded', fake.sessions.get(s19.id));
+  al = (await api('/api/staff/orders', { key: staffTok })).data.alerts;
+  ok((await api('/api/table?code=' + C(19))).data.orders[0].paidBy === 'cash' && al.some((x) => x.table === 19 && x.kind === 'refund' && x.amount === 3000), 'the same after the bill was closed in cash: it stays "cash", and the cashier is told the online payment is to be given back');
+
+  await order(20);
+  const s20 = await page(20);
+  Object.assign(fake.sessions.get(s20.id), { status: 'complete', payment_status: 'paid', currency: 'usd', amount_total: 817, currency_conversion: { amount_total: 3000, source_currency: 'aed', fx_rate: '3.6725' } });
+  ok((await fake.hook(HOOK, 'checkout.session.completed', fake.sessions.get(s20.id))) === 200 && (await dueOf(20)) === 0, 'a tourist pays in their own money (the company’s older way of reporting it): the bill’s own amount is what is compared, and it is settled');
+
   // ------------------------------------------------------------ limits
   for (let i = 0; i < 8; i++) await order(11);
   o = await api('/api/orders', { method: 'POST', body: { code: C(11), lines: [{ itemId: 'i-avocado-toast', qty: 1 }] } });
@@ -351,6 +411,14 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   ok((await api('/api/orders', { method: 'POST', body: { code: C(12), lines: [{ itemId: 'i-avocado-toast', qty: 1 }] } })).status === 201, 'another table, same address (the café’s Wi-Fi), orders freely');
   await close(11, 'void');
   await close(12, 'void');
+  const guessIp = '10.7.7.7';
+  let slowed = 0;
+  for (let i = 0; i < 50; i++) if ((await api('/api/orders', { method: 'POST', body: { code: `wrong${String(i).padStart(5, '0')}`, lines: [{ itemId: 'i-avocado-toast', qty: 1 }] }, ip: guessIp })).status === 429) slowed++;
+  ok(slowed === 10 && (await api('/api/pay/check', { method: 'POST', body: { code: 'zzzzzzzzzz' }, ip: guessIp })).status === 429, 'wrong table codes are counted on every door, not only on the first: after forty from one network, "slow down"');
+  ok((await api('/api/table?code=' + C(1), { ip: guessIp })).status === 200, 'a right code from that network still works (guests share the café’s address)');
+  for (let i = 0; i < 10; i++) await api('/api/login', { method: 'POST', key: `2222-${1000 + i}`, ip: `2001:db8:1:2::${i + 1}` });
+  ok((await api('/api/login', { method: 'POST', key: '2222-9999', ip: '2001:db8:1:2:aaaa:bbbb:cccc:dddd' })).status === 429, 'wrong keys from ten addresses of one IPv6 network count together');
+  ok((await api('/api/login', { method: 'POST', key: '2222-9999', ip: '2001:db8:1:3::1' })).status === 401, 'another network is not held up by it');
   const lockIp = '10.9.9.9';
   for (let i = 0; i < 10; i++) await api('/api/login', { method: 'POST', key: `1111-${1000 + i}`, ip: lockIp });
   ok((await api('/api/login', { method: 'POST', key: code, ip: lockIp })).status === 429, 'ten wrong codes from one address: even the right code must wait');
@@ -384,6 +452,7 @@ it('takes orders from tables, keeps the cashier informed, and settles bills only
   st = (await api('/api/table?code=' + C(1))).data;
   ok(st.table === 1 && st.orders.length === 2 && st.orders.every((x) => x.paidBy === 'online'), 'after a restart: tables, codes, orders and payments are all there (the database)');
   ok((await api('/api/staff/orders', { key: staffTok })).status === 200 && (await api('/api/draft', { key: ownerTok })).status === 200, 'and the devices’ tokens still work');
+  ok(!!(await until(() => fake.sessions.get(s16.id).status === 'expired', 5000)), 'the page left open for a bill that had changed (table 16) is closed by the server as soon as the company can be reached');
   const s3 = [...fake.sessions.values()].find((x) => x.client_reference_id?.startsWith('table-3-') && x.status === 'open');
   await fake.pay(s3.id); // no message, and the guest closes the page without coming back
   ok(!!(await until(async () => (await dueOf(3)) === 0, 5000)), 'paid, no message, the guest never comes back: the server asks the company on its own and settles the bill within seconds');

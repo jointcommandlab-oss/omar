@@ -4,7 +4,7 @@ import type { Item } from '../types';
 import { useData } from '../lib/store';
 import { useLang } from '../lib/i18n';
 import { useCart } from '../lib/cart';
-import { useTable } from '../lib/table';
+import { addressWithoutBill, useTable } from '../lib/table';
 import { session } from '../lib/db';
 import { money, price, totals } from '../lib/format';
 import Header from './Header';
@@ -64,7 +64,7 @@ export default function Guest({ fullMenu, bill: billAsked = null }: { fullMenu: 
     setStarted(true);
     setBill(billAsked);
     // The address goes back to the menu's own, so reloading or sharing it does not replay this.
-    history.replaceState(null, '', location.pathname + location.search);
+    history.replaceState(null, '', addressWithoutBill());
     window.dispatchEvent(new HashChangeEvent('hashchange'));
   }, [billAsked]);
   // The server knows which table the code belongs to, even when the link no longer says.

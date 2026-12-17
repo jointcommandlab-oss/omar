@@ -70,6 +70,8 @@ export default function QrTab() {
   const f = Math.max(1, from ?? 1);
   const t = Math.min(f + 199, Math.max(f, to ?? f));
 
+  /** The menu's address as the codes carry it: with its scheme, without a fragment. */
+  const address = base.trim() ? (/^https?:\/\//.test(base.trim()) ? base.trim() : `https://${base.trim()}`).replace(/#.*$/, '') : '';
   // On the owner's server every table has a code of its own in its link: it is what lets a
   // guest at that table send the order to the cashier and pay the bill.
   const ordering = server && serverSync;
@@ -82,7 +84,7 @@ export default function QrTab() {
     if (!ordering) return;
     let on = true;
     const id = window.setTimeout(() => {
-      tableCodes(ownerKey.get(), upTo)
+      tableCodes(ownerKey.get(), upTo, address || `${location.origin}${location.pathname}`)
         .then((list) => on && (keep(list), setCodesErr(false)))
         .catch(() => on && setCodesErr(true));
     }, 350);
@@ -90,12 +92,11 @@ export default function QrTab() {
       on = false;
       window.clearTimeout(id);
     };
-  }, [ordering, upTo]);
+  }, [ordering, upTo, address]);
 
   const url = (table?: number) => {
-    const b = base.trim();
-    if (!b) return '';
-    const u = (/^https?:\/\//.test(b) ? b : `https://${b}`).replace(/#.*$/, '');
+    const u = address;
+    if (!u) return '';
     // #table-7 survives every host, Claude's links included.
     const code = table ? codes?.get(table) : undefined;
     return table ? `${u}#table-${table}${code ? `-${code}` : ''}` : u;

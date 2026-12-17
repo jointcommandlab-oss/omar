@@ -62,10 +62,39 @@ interface TableCtx {
 
 const Ctx = createContext<TableCtx>({ code: '', state: null, send: async () => ({ ok: false, error: 'no_table' }), pay: async () => 'no_table', refresh: async () => null });
 
+/**
+ * On the way back from the payment page the address says so, in its fragment (#paid-k4m2xq) and,
+ * in case that got lost on the way, in its query too (?paid=k4m2xq). 'paid': the guest paid;
+ * 'open': they came back without paying. Also #bill and #paid on their own.
+ */
+export function billFromUrl(): { what: 'paid' | 'open'; code: string } | null {
+  const h = /^#?(paid|bill)(?:-([a-z0-9]{4,16}))?$/.exec(location.hash);
+  if (h) return { what: h[1] === 'paid' ? 'paid' : 'open', code: h[2] ?? '' };
+  try {
+    const q = new URLSearchParams(location.search);
+    for (const k of ['paid', 'bill'] as const) {
+      const v = q.get(k);
+      if (v !== null) return { what: k === 'paid' ? 'paid' : 'open', code: /^[a-z0-9]{4,16}$/.test(v) ? v : '' };
+    }
+  } catch {
+    /* an address that cannot be read: no bill asked for */
+  }
+  return null;
+}
+/** The address without what billFromUrl reads, for after it has been read. */
+export function addressWithoutBill(): string {
+  const q = new URLSearchParams(location.search);
+  q.delete('paid');
+  q.delete('bill');
+  const rest = q.toString();
+  return `${location.pathname}${rest ? `?${rest}` : ''}`;
+}
+
 const KEPT = 'offcafe.table';
 /** The code in the link (#table-7-k4m2xq, or #paid-k4m2xq on the way back from paying), else the one this phone used in the last few hours. */
 function codeFromLink(): string {
-  const m = /^#?(?:table|t)-[A-Za-z0-9]{1,12}-([a-z0-9]{4,16})$/.exec(location.hash) ?? /^#?(?:paid|bill)-([a-z0-9]{4,16})$/.exec(location.hash);
+  const back = billFromUrl();
+  const m = /^#?(?:table|t)-[A-Za-z0-9]{1,12}-([a-z0-9]{4,16})$/.exec(location.hash) ?? (back?.code ? ['', back.code] : null);
   if (m) {
     try {
       localStorage.setItem(KEPT, JSON.stringify({ code: m[1], at: Date.now() }));
@@ -169,7 +198,7 @@ export function TableProvider({ children }: { children: ReactNode }) {
 
   const pay = useCallback(async () => {
     try {
-      const { status, data } = await post('./api/pay', { code, path: location.pathname });
+      const { status, data } = await post('./api/pay', { code });
       if (status === 200 && typeof data.url === 'string' && /^https:\/\//.test(data.url)) {
         location.href = data.url;
         return null;

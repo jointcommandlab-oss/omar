@@ -164,7 +164,7 @@ function OwnerKey({ wrong, publishing, onOk, onNo }: { wrong: boolean; publishin
     const r = await checkKey(key);
     setBusy(false);
     if (r === 'ok') {
-      ownerKey.set(key);
+      // checkKey has kept this device's token; the key itself is not stored.
       onOk();
     } else {
       setMsg(
