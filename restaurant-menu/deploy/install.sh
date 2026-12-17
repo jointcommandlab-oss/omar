@@ -215,8 +215,12 @@ else
 fi
 
 # ---------------------------------------------------------------- a short command for later
+# "$NAME update" runs this installer from inside that very command. So the new copy is written
+# beside it and moved into place in one step: the copy still running keeps reading its own file
+# to the end, instead of finding the new text halfway through its lines.
 mkdir -p "$ROOT/usr/local/bin"
-cat >"$ROOT/usr/local/bin/$NAME" <<TOOL
+TOOL_NEW="$ROOT/usr/local/bin/.$NAME.new"
+cat >"$TOOL_NEW" <<TOOL
 #!/usr/bin/env bash
 # The menu on this server:  $NAME status | key | new-key | cashier-code | new-cashier-code | pay | pay-off | logs | update | domain <name> | backup
 set -euo pipefail
@@ -234,9 +238,10 @@ case "\${1:-status}" in
   domain) [ -n "\${2:-}" ] || { echo "usage: $NAME domain menu.example.com"; exit 1; }; shift; curl -fsSL "$INSTALLER" | DOMAIN="\$*" bash ;;
   backup) f="/root/$NAME-backup-\$(date +%Y%m%d-%H%M%S).tar.gz"; systemctl stop $NAME; tar -czf "\$f" -C /var/lib/$NAME .; systemctl start $NAME; echo "Saved \$f" ;;
   *) sed -n 2p "\$0" ;;
-esac
+esac; exit
 TOOL
-chmod 700 "$ROOT/usr/local/bin/$NAME"
+chmod 700 "$TOOL_NEW"
+mv -f "$TOOL_NEW" "$ROOT/usr/local/bin/$NAME"
 
 # ---------------------------------------------------------------- done
 KEY="$(sed -n 's/^ *\([A-Z0-9]\{4\}\(-[A-Z0-9]\{4\}\)\{3,4\}\) *$/\1/p' "$DATA/OWNER-KEY.txt" 2>/dev/null | head -1 || true)"
