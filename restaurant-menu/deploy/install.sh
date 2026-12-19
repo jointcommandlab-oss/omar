@@ -11,9 +11,18 @@
 # Safe to run again: it updates the site and keeps the data in /var/lib/offcafe-menu.
 set -euo pipefail
 
-SOURCE="${MENU_SOURCE:-https://codeload.github.com/jointcommandlab-oss/omar/tar.gz/refs/heads/claude/practical-ptolemy-jgy45p}"
-INSTALLER="https://raw.githubusercontent.com/jointcommandlab-oss/omar/refs/heads/claude/practical-ptolemy-jgy45p/restaurant-menu/deploy/install.sh"
+# Where the menu's files are kept on GitHub: the repository, its branch, and the folder inside it
+# that holds the menu (empty when the menu is the whole repository). scripts/rehome.sh sets these
+# when the menu moves to another repository.
+REPO="jointcommandlab-oss/omar"
+BRANCH="claude/practical-ptolemy-jgy45p"
 SUB="restaurant-menu"
+# The menu is moving to a repository of its own. Once that one holds an installer, this one hands
+# over to it, so a server that was set up from here follows by itself at its next update.
+MOVED_TO="https://raw.githubusercontent.com/abdullah55665-lang/offcafe-menu/refs/heads/main/deploy/install.sh"
+
+SOURCE="${MENU_SOURCE:-https://codeload.github.com/$REPO/tar.gz/refs/heads/$BRANCH}"
+INSTALLER="https://raw.githubusercontent.com/$REPO/refs/heads/$BRANCH/${SUB:+$SUB/}deploy/install.sh"
 NAME="offcafe-menu"
 # MENU_ROOT and MENU_NO_SYSTEM are for trying the installer out without touching the machine.
 ROOT="${MENU_ROOT:-}"
@@ -48,12 +57,24 @@ if [ -n "$MISSING" ]; then
   sys apt-get install -y -qq curl tar xz-utils ca-certificates </dev/null
 fi
 
+# ---------------------------------------------------------------- has the menu moved?
+if [ -n "$MOVED_TO" ] && [ "$MOVED_TO" != "$INSTALLER" ] && [ -z "${MENU_SOURCE:-}" ] && [ "${MENU_MOVED:-}" != 1 ]; then
+  if curl -fsSL --max-time 20 "$MOVED_TO" -o "$TMP/next.sh" 2>/dev/null && head -1 "$TMP/next.sh" | grep -q '^#!/usr/bin/env bash' && bash -n "$TMP/next.sh" 2>/dev/null; then
+    say "The menu's files have a new home: going on with the installer from there"
+    STATUS=0
+    MENU_MOVED=1 bash "$TMP/next.sh" || STATUS=$?
+    exit "$STATUS"
+  fi
+fi
+
 # ---------------------------------------------------------------- the site and its server
 say "Downloading the menu"
 curl -fsSL --retry 3 "$SOURCE" -o "$TMP/src.tgz"
 mkdir "$TMP/src"
-tar -xzf "$TMP/src.tgz" -C "$TMP/src" --no-same-owner --strip-components=2 --wildcards \
-  "*/$SUB/public/*" "*/$SUB/deploy/site-bundle/*" "*/$SUB/server/*.mjs"
+# In the archive everything sits under one top folder, and under $SUB inside it when there is one.
+if [ -n "$SUB" ]; then STRIP=2; UNDER="*/$SUB"; else STRIP=1; UNDER="*"; fi
+tar -xzf "$TMP/src.tgz" -C "$TMP/src" --no-same-owner --strip-components="$STRIP" --wildcards \
+  "$UNDER/public/*" "$UNDER/deploy/site-bundle/*" "$UNDER/server/*.mjs"
 [ -f "$TMP/src/deploy/site-bundle/index.html" ] || die "The download is incomplete (no site)."
 [ -f "$TMP/src/server/server.mjs" ] || die "The download is incomplete (no server)."
 

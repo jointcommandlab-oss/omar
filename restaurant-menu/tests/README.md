@@ -42,16 +42,28 @@ Stop the two preview servers afterwards.
 A trial install touches nothing on the machine:
 
 ```bash
-mkdir -p /tmp/pack/omar-work && ln -s "$PWD" /tmp/pack/omar-work/restaurant-menu
-tar -czhf /tmp/pack/src.tgz -C /tmp/pack --exclude=node_modules --exclude=dist --exclude=dist-artifact --exclude=release --exclude=.git \
-  omar-work/restaurant-menu/public omar-work/restaurant-menu/deploy/site-bundle omar-work/restaurant-menu/server
-MENU_NO_SYSTEM=1 MENU_ROOT=/tmp/inst MENU_SOURCE=file:///tmp/pack/src.tgz bash deploy/install.sh
+bash tests/suites/trial-install.sh /tmp/inst          # from the working tree
 node tests/suites/server-install.cjs <out> /tmp/inst
 MENU_NODE=/tmp/inst/opt/offcafe-menu/node/bin/node node tests/e2e/table-ordering.cjs <out> \
   /tmp/inst/opt/offcafe-menu/current/site /tmp/inst/opt/offcafe-menu/current
 ```
 
-Leave `MENU_SOURCE` out to install from the pushed branch instead of the working tree.
+What is set in the environment reaches the installer (`MENU_FRONT=tunnel DOMAIN=menu.example.com
+bash tests/suites/trial-install.sh /tmp/inst`). To install from the pushed branch instead of the
+working tree: `MENU_NO_SYSTEM=1 MENU_ROOT=/tmp/inst bash deploy/install.sh`.
+
+## Moving the menu to another repository
+
+`deploy/install.sh` names the repository, branch and folder the server installs from (`REPO`,
+`BRANCH`, `SUB`). In a repository where the menu is the whole repository:
+
+```bash
+bash scripts/rehome.sh owner/name main     # sets them, and the install command in README.md
+```
+
+The installer of the repository the menu moved away from names the new one in `MOVED_TO`: once
+that address answers with an installer it hands over to it, so a server set up from the old
+place follows at its next `offcafe-menu update`.
 
 ## Good to know
 
