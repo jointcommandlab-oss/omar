@@ -1,0 +1,2254 @@
+[
+ {
+  "id": "i-breakfast-suitcase-2",
+  "cat": "c-breakfast",
+  "en": "Breakfast Suitcase for Two",
+  "ar": "شنطة الريوق لشخصين",
+  "den": "A full breakfast served in our signature suitcase: hot egg dishes, foul, cheeses and labneh, olives and fresh vegetables with a basket of fresh bread. Serves two",
+  "dar": "ريوق كامل يُقدَّم في شنطة أوف المميّزة: أطباق بيض ساخنة، فول، أجبان ولبنة، زيتون وخضار طازجة مع سلة خبز طازج. تكفي شخصين",
+  "price": 90,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [
+   "chef"
+  ],
+  "featured": true
+ },
+ {
+  "id": "i-breakfast-suitcase-4",
+  "cat": "c-breakfast",
+  "en": "Breakfast Suitcase for Four",
+  "ar": "شنطة الريوق لأربعة أشخاص",
+  "den": "The family-size suitcase: hot egg dishes, foul, cheeses and labneh, olives and fresh vegetables with a basket of fresh bread. Serves four",
+  "dar": "شنطة الريوق بحجم العائلة: أطباق بيض ساخنة، فول، أجبان ولبنة، زيتون وخضار طازجة مع سلة خبز طازج. تكفي أربعة أشخاص",
+  "price": 120,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-breakfast-platter",
+  "cat": "c-breakfast",
+  "en": "Mixed Breakfast Platter",
+  "ar": "صحن الريوق المشكّل",
+  "den": "Foul, shakshuka, labneh with za'atar, boiled eggs, falafel with tahini and olives, with fresh fruit in the centre",
+  "dar": "فول، شكشوكة، لبنة بالزعتر، بيض مسلوق، فلافل بالطحينة وزيتون، وفي الوسط فواكه طازجة",
+  "price": 65,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [],
+  "featured": true
+ },
+ {
+  "id": "i-avocado-toast",
+  "cat": "c-breakfast",
+  "en": "Avocado Toast with Poached Eggs",
+  "ar": "أفوكادو توست بالبيض البوشيه",
+  "den": "Toasted bread with smashed avocado, poached eggs, pomegranate seeds, black sesame and fresh mint",
+  "dar": "توست محمّص مع أفوكادو مهروس، بيض بوشيه، حب الرمان، سمسم أسود ونعناع طازج",
+  "price": 30,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [
+   "vegetarian"
+  ],
+  "featured": true
+ },
+ {
+  "id": "i-croissant-poached",
+  "cat": "c-breakfast",
+  "en": "Poached Egg Croissant",
+  "ar": "كرواسون بالبيض البوشيه",
+  "den": "A fresh butter croissant filled with poached eggs, finished with our red house sauce",
+  "dar": "كرواسون زبدة طازج محشو ببيض بوشيه، مع صوص أوف الأحمر",
+  "price": 23,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-croissant-scrambled",
+  "cat": "c-breakfast",
+  "en": "Scrambled Egg Croissant",
+  "ar": "كرواسون بالبيض المخفوق",
+  "den": "A fresh butter croissant filled with creamy scrambled eggs and a touch of dill",
+  "dar": "كرواسون زبدة طازج محشو ببيض مخفوق كريمي ومزيّن بالشبت",
+  "price": 18,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-labneh",
+  "cat": "c-breakfast",
+  "en": "Labneh with Cucumber & Mint",
+  "ar": "لبنة بالخيار والنعناع",
+  "den": "Creamy labneh with cucumber and herbs, olive oil and fresh mint",
+  "dar": "لبنة كريمية مع الخيار والأعشاب، زيت زيتون ونعناع طازج",
+  "price": 20,
+  "mods": [],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [
+   "vegetarian"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-acai-bowl",
+  "cat": "c-breakfast",
+  "en": "Açaí Bowl",
+  "ar": "أساي بول",
+  "den": "Frozen açaí with granola, peanut butter, banana, strawberries and berries",
+  "dar": "أساي مثلّج مع الجرانولا، زبدة الفول السوداني، الموز، الفراولة والتوت",
+  "price": 40,
+  "mods": [],
+  "allergens": [
+   "peanuts",
+   "gluten"
+  ],
+  "badges": [
+   "vegetarian"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-mushroom-soup",
+  "cat": "c-soups",
+  "en": "Cream of Mushroom Soup",
+  "ar": "شوربة كريمة الفطر",
+  "den": "A rich, creamy mushroom soup served hot with fresh mushroom slices and parsley",
+  "dar": "شوربة فطر كريمية غنية، تُقدَّم ساخنة مع شرائح الفطر الطازج والبقدونس",
+  "price": 28,
+  "mods": [],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [
+   "vegetarian"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-seafood-soup",
+  "cat": "c-soups",
+  "en": "Seafood Soup",
+  "ar": "شوربة المأكولات البحرية",
+  "den": "Shrimp and seafood in a rich broth with vegetables and herbs",
+  "dar": "روبيان وثمار البحر في مرق غني بالخضار والأعشاب",
+  "price": 39,
+  "mods": [],
+  "allergens": [
+   "shellfish",
+   "fish"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-caesar-salad",
+  "cat": "c-salads",
+  "en": "Grilled Chicken Caesar Salad",
+  "ar": "سلطة سيزر بالدجاج المشوي",
+  "den": "Crisp romaine, grilled chicken breast, parmesan and Caesar dressing",
+  "dar": "خس روماني مقرمش، صدر دجاج مشوي، جبن بارميزان وصوص السيزر",
+  "price": 25,
+  "mods": [],
+  "allergens": [
+   "dairy",
+   "eggs",
+   "fish",
+   "gluten"
+  ],
+  "badges": [],
+  "featured": true
+ },
+ {
+  "id": "i-bbq-chicken-salad",
+  "cat": "c-salads",
+  "en": "BBQ Chicken Salad",
+  "ar": "سلطة دجاج باربكيو",
+  "den": "Fresh lettuce, BBQ chicken pieces, sweetcorn and mixed vegetables with a creamy dressing and mint",
+  "dar": "خس طازج، قطع دجاج بصوص الباربكيو، ذرة وخضار مشكّلة مع صوص كريمي ونعناع",
+  "price": 35,
+  "mods": [],
+  "allergens": [
+   "dairy",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-quinoa-salad",
+  "cat": "c-salads",
+  "en": "Quinoa Salad",
+  "ar": "سلطة الكينوا",
+  "den": "Quinoa with mango cubes, pomegranate seeds, feta and microgreens",
+  "dar": "كينوا مع مكعبات المانجو، حب الرمان، جبن الفيتا وأوراق خضراء صغيرة",
+  "price": 35,
+  "mods": [],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [
+   "vegetarian"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-crab-salad",
+  "cat": "c-salads",
+  "en": "Crab Salad",
+  "ar": "سلطة الكراب",
+  "den": "Crab sticks with lettuce, sweetcorn, fresh vegetables and a creamy dressing",
+  "dar": "أصابع الكراب مع الخس، الذرة والخضار الطازجة وصوص كريمي",
+  "price": 30,
+  "mods": [],
+  "allergens": [
+   "fish",
+   "shellfish",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-rocca-salad",
+  "cat": "c-salads",
+  "en": "Rocca (Arugula) Salad",
+  "ar": "سلطة الجرجير",
+  "den": "Fresh arugula leaves with beetroot and sun-dried tomato, tossed in our house dressing",
+  "dar": "أوراق جرجير طازجة مع الشمندر والطماطم المجففة وصوص البيت",
+  "price": 25,
+  "mods": [],
+  "allergens": [],
+  "badges": [
+   "vegetarian"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-watermelon-feta-salad",
+  "cat": "c-salads",
+  "en": "Watermelon & Feta Salad",
+  "ar": "سلطة البطيخ والفيتا",
+  "den": "Chilled watermelon cubes with feta, black olives and fresh mint",
+  "dar": "مكعبات بطيخ باردة مع جبن الفيتا، زيتون أسود ونعناع طازج",
+  "price": 22,
+  "mods": [],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [
+   "vegetarian"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-arabic-salad",
+  "cat": "c-salads",
+  "en": "Arabic Salad",
+  "ar": "سلطة عربية",
+  "den": "Cucumber, tomato, onion and parsley with lemon and olive oil",
+  "dar": "خيار، طماطم، بصل وبقدونس مع الليمون وزيت الزيتون",
+  "price": 15,
+  "mods": [],
+  "allergens": [],
+  "badges": [
+   "vegan"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-cashew-salad",
+  "cat": "c-salads",
+  "en": "Mango & Cashew Salad",
+  "ar": "سلطة المانجو والكاجو",
+  "den": "Mixed greens with mango, roasted cashews, beetroot and tomato in a creamy dressing",
+  "dar": "خضار ورقية طازجة مع المانجو، الكاجو المحمّص، الشمندر والطماطم وصوص كريمي",
+  "price": 25,
+  "mods": [],
+  "allergens": [
+   "nuts",
+   "dairy"
+  ],
+  "badges": [
+   "vegetarian"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-dynamite-shrimp",
+  "cat": "c-starters",
+  "en": "Dynamite Shrimp",
+  "ar": "روبيان ديناميت",
+  "den": "Crispy shrimp tossed in creamy, spicy dynamite sauce with sesame",
+  "dar": "روبيان مقرمش مغطّى بصوص الديناميت الكريمي الحار مع السمسم",
+  "price": 30,
+  "mods": [],
+  "allergens": [
+   "shellfish",
+   "eggs",
+   "gluten",
+   "sesame"
+  ],
+  "badges": [
+   "spicy"
+  ],
+  "featured": true
+ },
+ {
+  "id": "i-dynamite-chicken",
+  "cat": "c-starters",
+  "en": "Dynamite Chicken",
+  "ar": "دجاج ديناميت",
+  "den": "Crispy chicken bites tossed in creamy, spicy dynamite sauce with sesame",
+  "dar": "قطع دجاج مقرمشة مغطّاة بصوص الديناميت الكريمي الحار مع السمسم",
+  "price": 28,
+  "mods": [],
+  "allergens": [
+   "eggs",
+   "gluten",
+   "sesame"
+  ],
+  "badges": [
+   "spicy"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-dynamite-shrimp-box",
+  "cat": "c-starters",
+  "en": "Dynamite Shrimp Box",
+  "ar": "بوكس روبيان ديناميت",
+  "den": "Dynamite shrimp on a bed of lettuce with spring onion and black sesame",
+  "dar": "روبيان ديناميت على طبقة من الخس، مع البصل الأخضر والسمسم الأسود",
+  "price": 30,
+  "mods": [],
+  "allergens": [
+   "shellfish",
+   "eggs",
+   "gluten",
+   "sesame"
+  ],
+  "badges": [
+   "spicy"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-off-dynamite",
+  "cat": "c-starters",
+  "en": "OFF Signature Dynamite",
+  "ar": "ديناميت أوف الخاص",
+  "den": "Our signature dynamite served over fries, with chicken or shrimp as you prefer",
+  "dar": "ديناميت أوف على طريقتنا فوق البطاطس المقلية، بالدجاج أو الروبيان حسب اختيارك",
+  "price": 35,
+  "mods": [
+   "g-protein"
+  ],
+  "allergens": [
+   "eggs",
+   "gluten",
+   "sesame"
+  ],
+  "badges": [
+   "chef",
+   "spicy"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-butterfly-shrimp",
+  "cat": "c-starters",
+  "en": "Butterfly Shrimp",
+  "ar": "روبيان بترفلاي",
+  "den": "Butterflied shrimp served sizzling on a skillet in a creamy garlic butter sauce",
+  "dar": "روبيان مفتوح يُقدَّم ساخناً على الصاج بصوص كريمي بالثوم والزبدة",
+  "price": 40,
+  "mods": [],
+  "allergens": [
+   "shellfish",
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-tempura",
+  "cat": "c-starters",
+  "en": "Crispy Tempura (6 pcs)",
+  "ar": "تمبورا مقرمشة (6 قطع)",
+  "den": "Six golden, crispy tempura pieces with spring onion and a dipping sauce",
+  "dar": "ست قطع تمبورا ذهبية مقرمشة مع البصل الأخضر وصوص التغميس",
+  "price": 30,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "shellfish",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-chicken-strips",
+  "cat": "c-starters",
+  "en": "Crispy Chicken Strips",
+  "ar": "ستربس دجاج مقرمش",
+  "den": "Crispy chicken strips with spring onion and dynamite dip",
+  "dar": "شرائح دجاج مقرمشة مع البصل الأخضر وصوص الديناميت للتغميس",
+  "price": 25,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-mozzarella-sticks",
+  "cat": "c-starters",
+  "en": "Mozzarella Sticks (6 pcs)",
+  "ar": "أصابع الموزاريلا (6 قطع)",
+  "den": "Mozzarella sticks, crisp outside and melting inside",
+  "dar": "أصابع موزاريلا مقرمشة من الخارج وذائبة من الداخل",
+  "price": 30,
+  "mods": [],
+  "allergens": [
+   "dairy",
+   "gluten",
+   "eggs"
+  ],
+  "badges": [
+   "vegetarian"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-samosa",
+  "cat": "c-starters",
+  "en": "Samosa (per piece)",
+  "ar": "سمبوسة (بالحبة)",
+  "den": "Crispy samosa fried to order, filled with cheese & Cheetos or shrimp. Priced per piece",
+  "dar": "سمبوسة مقرمشة تُقلى عند الطلب، بحشوة الجبن والتشيتوس أو الروبيان. السعر للحبة",
+  "price": 3,
+  "mods": [
+   "g-samosa"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-seafood-boil",
+  "cat": "c-seafood",
+  "en": "OFF Seafood Boil with Rice",
+  "ar": "سي فود أوف مع الأرز",
+  "den": "Crab, shrimp and corn in our spiced house sauce, served with rice. Choose the size: for two or for four",
+  "dar": "قبقب وروبيان وذرة في صوص أوف المتبّل، يُقدَّم مع الأرز. اختر الحجم: لشخصين أو لأربعة",
+  "price": 170,
+  "mods": [
+   "g-seafood-size",
+   "g-spice"
+  ],
+  "allergens": [
+   "shellfish",
+   "dairy"
+  ],
+  "badges": [
+   "chef"
+  ],
+  "featured": true
+ },
+ {
+  "id": "i-seafood-platter",
+  "cat": "c-seafood",
+  "en": "Seafood Platter with Rice",
+  "ar": "طبق المأكولات البحرية مع الأرز",
+  "den": "A selection of seafood in a rich sauce, served with white rice",
+  "dar": "تشكيلة من ثمار البحر في صوص غني، تُقدَّم مع أرز أبيض",
+  "price": 55,
+  "mods": [],
+  "allergens": [
+   "shellfish",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-mussels-lemon",
+  "cat": "c-seafood",
+  "en": "Lemon Butter Mussels (8 pcs)",
+  "ar": "بلح البحر بصوص الليمون والزبدة (8 قطع)",
+  "den": "Eight mussels on a hot skillet in lemon butter sauce",
+  "dar": "ثماني حبات من بلح البحر على الصاج بصوص الليمون والزبدة",
+  "price": 38,
+  "mods": [],
+  "allergens": [
+   "shellfish",
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-mussels-gratin",
+  "cat": "c-seafood",
+  "en": "Baked Cheese Mussels",
+  "ar": "بلح البحر المخبوز بالجبن",
+  "den": "Mussels oven-baked under golden melted cheese, served with lime",
+  "dar": "بلح البحر مخبوز في الفرن تحت طبقة ذهبية من الجبن الذائب، يُقدَّم مع الليمون",
+  "price": 38,
+  "mods": [],
+  "allergens": [
+   "shellfish",
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-mussels-cream",
+  "cat": "c-seafood",
+  "en": "Creamy Garlic Mussels (6 pcs)",
+  "ar": "بلح البحر بالصوص الكريمي (6 قطع)",
+  "den": "Six mussels in a creamy garlic and herb sauce",
+  "dar": "ست حبات من بلح البحر بصوص كريمي بالثوم والأعشاب",
+  "price": 38,
+  "mods": [],
+  "allergens": [
+   "shellfish",
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-burger-classic-beef",
+  "cat": "c-burgers",
+  "en": "Classic Beef Burger",
+  "ar": "برجر لحم كلاسيك",
+  "den": "Grilled beef patty, melted cheddar, lettuce and OFF sauce in a brioche bun",
+  "dar": "شريحة لحم بقري مشوية، جبن شيدر ذائب، خس وصوص أوف في خبز بريوش",
+  "price": 28,
+  "mods": [
+   "g-burger-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-burger-onion-ring",
+  "cat": "c-burgers",
+  "en": "Onion Ring Beef Burger",
+  "ar": "برجر لحم بحلقات البصل",
+  "den": "Beef patty, cheddar, crispy onion rings, tomato and lettuce",
+  "dar": "شريحة لحم بقري، جبن شيدر، حلقات بصل مقرمشة، طماطم وخس",
+  "price": 28,
+  "mods": [
+   "g-burger-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-burger-mexican-beef",
+  "cat": "c-burgers",
+  "en": "Mexican Beef Burger",
+  "ar": "برجر لحم مكسيكي",
+  "den": "Beef patty with jalapeños, cheddar and spicy Mexican sauce",
+  "dar": "شريحة لحم بقري مع الهالبينو، جبن شيدر وصوص مكسيكي حار",
+  "price": 30,
+  "mods": [
+   "g-burger-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [
+   "spicy"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-burger-off",
+  "cat": "c-burgers",
+  "en": "OFF Burger",
+  "ar": "برجر أوف",
+  "den": "Our signature burger: beef patty, cheddar, a fried egg, tomato and lettuce",
+  "dar": "برجر أوف الخاص: شريحة لحم بقري، جبن شيدر، بيضة مقلية، طماطم وخس",
+  "price": 30,
+  "mods": [
+   "g-burger-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [
+   "chef"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-burger-classic-chicken",
+  "cat": "c-burgers",
+  "en": "Classic Chicken Burger",
+  "ar": "برجر دجاج كلاسيك",
+  "den": "Crispy chicken fillet, lettuce and OFF sauce in a brioche bun",
+  "dar": "صدر دجاج مقرمش، خس وصوص أوف في خبز بريوش",
+  "price": 25,
+  "mods": [
+   "g-burger-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-burger-cheetos-chicken",
+  "cat": "c-burgers",
+  "en": "Cheetos Chicken Burger",
+  "ar": "برجر دجاج تشيتوس",
+  "den": "Crispy chicken fillet, cheddar, tomato and lettuce with a Cheetos crumble",
+  "dar": "صدر دجاج مقرمش، جبن شيدر، طماطم وخس مع رشّة تشيتوس",
+  "price": 27,
+  "mods": [
+   "g-burger-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-burger-tiger-chicken",
+  "cat": "c-burgers",
+  "en": "Tiger Chicken Burger",
+  "ar": "برجر تايجر دجاج",
+  "den": "Crispy chicken fillet and cheddar, crowned with grilled corn in Tiger sauce",
+  "dar": "صدر دجاج مقرمش وجبن شيدر، تعلوه ذرة مشوية بصوص تايجر",
+  "price": 38,
+  "mods": [
+   "g-burger-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [
+   "chef"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-burger-tiger-beef",
+  "cat": "c-burgers",
+  "en": "Tiger Beef Burger",
+  "ar": "برجر تايجر لحم",
+  "den": "A tower of beef and onion rings with a Cheetos crumble, served over cheese-sauce fries",
+  "dar": "برج من اللحم البقري وحلقات البصل مع رشّة تشيتوس، يُقدَّم فوق بطاطس بصوص الجبن",
+  "price": 38,
+  "mods": [
+   "g-burger-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [
+   "chef"
+  ],
+  "featured": true
+ },
+ {
+  "id": "i-burger-truffle",
+  "cat": "c-burgers",
+  "en": "Truffle Burger",
+  "ar": "برجر الترافل",
+  "den": "Beef and cheese sliders served sizzling on a skillet in creamy truffle sauce",
+  "dar": "سلايدر لحم بالجبن يُقدَّم ساخناً على الصاج في صوص الترافل الكريمي",
+  "price": 38,
+  "mods": [
+   "g-burger-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": true
+ },
+ {
+  "id": "i-burger-twin-cheese",
+  "cat": "c-burgers",
+  "en": "Twin Cheese Burger",
+  "ar": "توين برجر بالجبن",
+  "den": "Two folded-bun burgers with lettuce and tomato, served in warm cheddar sauce",
+  "dar": "قطعتان من البرجر في خبز مطوي مع الخس والطماطم، تُقدَّمان في صوص الشيدر الدافئ",
+  "price": 35,
+  "mods": [
+   "g-burger-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "sesame"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-sandwich-steak",
+  "cat": "c-sandwiches",
+  "en": "OFF Steak Sandwich",
+  "ar": "ساندويتش ستيك أوف",
+  "den": "Sliced beef steak with peppers, melted cheese and lettuce in a toasted roll",
+  "dar": "شرائح ستيك لحم مع الفلفل، جبن ذائب وخس في خبز محمّص",
+  "price": 32,
+  "mods": [
+   "g-burger-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs"
+  ],
+  "badges": [
+   "chef"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-sandwich-mexican-chicken",
+  "cat": "c-sandwiches",
+  "en": "Mexican Chicken Sandwich",
+  "ar": "ساندويتش دجاج مكسيكي",
+  "den": "Mexican-spiced chicken, melted cheese and lettuce in a soft roll",
+  "dar": "قطع دجاج بالتتبيلة المكسيكية، جبن ذائب وخس في خبز طري",
+  "price": 30,
+  "mods": [
+   "g-burger-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs"
+  ],
+  "badges": [
+   "spicy"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-lobster-roll",
+  "cat": "c-sandwiches",
+  "en": "Lobster Roll",
+  "ar": "لوبستر رول",
+  "den": "Lobster in our spicy house sauce with lettuce in a soft roll, served with lemon",
+  "dar": "لوبستر متبّل بصوص أوف الحار مع الخس في خبز طري، يُقدَّم مع الليمون",
+  "price": 36,
+  "mods": [],
+  "allergens": [
+   "shellfish",
+   "gluten",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-chicken-tortilla",
+  "cat": "c-sandwiches",
+  "en": "Chicken Tortilla Wrap",
+  "ar": "تورتيلا راب بالدجاج",
+  "den": "Tortilla wrap rolls filled with chicken, finished with a spicy sauce",
+  "dar": "لفائف تورتيلا محشوة بالدجاج مع صوص حار",
+  "price": 25,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-pasta-chicken-alfredo",
+  "cat": "c-pasta",
+  "en": "Chicken Alfredo Penne",
+  "ar": "بيني ألفريدو بالدجاج",
+  "den": "Penne in creamy Alfredo sauce with chicken, mushrooms and parmesan",
+  "dar": "بيني بصوص ألفريدو الكريمي مع الدجاج، الفطر وجبن البارميزان",
+  "price": 35,
+  "mods": [
+   "g-pasta-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-pasta-chicken-rose",
+  "cat": "c-pasta",
+  "en": "Chicken Penne Rosé",
+  "ar": "بيني روزيه بالدجاج",
+  "den": "Penne with chicken in rosé sauce (cream and tomato) with parmesan",
+  "dar": "بيني بالدجاج في صوص الروزيه (كريمة وطماطم) مع جبن البارميزان",
+  "price": 35,
+  "mods": [
+   "g-pasta-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-pasta-shrimp-rose",
+  "cat": "c-pasta",
+  "en": "Shrimp Penne Rosé",
+  "ar": "بيني روزيه بالروبيان",
+  "den": "Penne with shrimp in creamy rosé sauce with parsley",
+  "dar": "بيني بالروبيان في صوص الروزيه الكريمي مع البقدونس",
+  "price": 39,
+  "mods": [
+   "g-pasta-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "shellfish"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-pasta-pesto",
+  "cat": "c-pasta",
+  "en": "Pesto Penne",
+  "ar": "بيني بيستو",
+  "den": "Penne in green basil pesto with parmesan",
+  "dar": "بيني بصوص البيستو الأخضر بالريحان وجبن البارميزان",
+  "price": 35,
+  "mods": [
+   "g-pasta-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "nuts"
+  ],
+  "badges": [
+   "vegetarian"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-pasta-ranch",
+  "cat": "c-pasta",
+  "en": "Ranch Chicken Pasta in Red Sauce",
+  "ar": "باستا رانش بالصوص الأحمر",
+  "den": "Pasta with chicken in red sauce, topped with ranch and a crisp tuile",
+  "dar": "باستا بالدجاج في الصوص الأحمر، يعلوها صوص الرانش ورقاقة مقرمشة",
+  "price": 38,
+  "mods": [
+   "g-pasta-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-pasta-seafood",
+  "cat": "c-pasta",
+  "en": "Seafood Pasta",
+  "ar": "باستا المأكولات البحرية",
+  "den": "Penne with shrimp, mussels and calamari in a creamy sauce with parmesan",
+  "dar": "بيني مع الروبيان، بلح البحر والكاليماري في صوص كريمي مع البارميزان",
+  "price": 50,
+  "mods": [
+   "g-pasta-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "shellfish"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-pasta-salmon",
+  "cat": "c-pasta",
+  "en": "Salmon Alfredo Pasta",
+  "ar": "باستا ألفريدو بالسلمون",
+  "den": "Penne in white Alfredo sauce topped with a grilled salmon fillet, parmesan and basil",
+  "dar": "بيني بصوص ألفريدو الأبيض تعلوها شريحة سلمون مشوية مع البارميزان والريحان",
+  "price": 55,
+  "mods": [
+   "g-pasta-extras"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "fish"
+  ],
+  "badges": [
+   "new"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-risotto-rose",
+  "cat": "c-pasta",
+  "en": "Chicken Risotto Rosé",
+  "ar": "ريزوتو روزيه بالدجاج",
+  "den": "Creamy chicken risotto in rosé sauce with parmesan",
+  "dar": "ريزوتو كريمي بالدجاج في صوص الروزيه مع البارميزان",
+  "price": 40,
+  "mods": [
+   "g-pasta-extras"
+  ],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-risotto-white",
+  "cat": "c-pasta",
+  "en": "Creamy Chicken Risotto",
+  "ar": "ريزوتو كريمي بالدجاج",
+  "den": "Chicken risotto in a creamy white sauce with parmesan and herbs",
+  "dar": "ريزوتو بالدجاج في صوص أبيض كريمي مع البارميزان والأعشاب",
+  "price": 40,
+  "mods": [
+   "g-pasta-extras"
+  ],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-fried-rice-chicken",
+  "cat": "c-rice",
+  "en": "Chicken Fried Rice",
+  "ar": "أرز مقلي بالدجاج",
+  "den": "Chinese-style fried rice with chicken, egg, vegetables and spring onion",
+  "dar": "أرز مقلي على الطريقة الصينية مع الدجاج، البيض، الخضار والبصل الأخضر",
+  "price": 35,
+  "mods": [
+   "g-spice"
+  ],
+  "allergens": [
+   "soy",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-fried-rice-shrimp",
+  "cat": "c-rice",
+  "en": "Shrimp Fried Rice",
+  "ar": "أرز مقلي بالروبيان",
+  "den": "Chinese-style fried rice with shrimp, egg, vegetables and spring onion",
+  "dar": "أرز مقلي على الطريقة الصينية مع الروبيان، البيض، الخضار والبصل الأخضر",
+  "price": 40,
+  "mods": [
+   "g-spice"
+  ],
+  "allergens": [
+   "soy",
+   "eggs",
+   "shellfish"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-noodles-chicken",
+  "cat": "c-rice",
+  "en": "Chicken Noodles",
+  "ar": "نودلز بالدجاج",
+  "den": "Stir-fried noodles with chicken and vegetables in soy sauce",
+  "dar": "نودلز مقلية مع الدجاج والخضار بصوص الصويا",
+  "price": 30,
+  "mods": [
+   "g-spice"
+  ],
+  "allergens": [
+   "gluten",
+   "soy",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-noodles-shrimp",
+  "cat": "c-rice",
+  "en": "Shrimp Noodles",
+  "ar": "نودلز بالروبيان",
+  "den": "Stir-fried noodles with shrimp and vegetables in a lightly spicy sauce",
+  "dar": "نودلز مقلية مع الروبيان والخضار بصوص حار خفيف",
+  "price": 35,
+  "mods": [
+   "g-spice"
+  ],
+  "allergens": [
+   "gluten",
+   "soy",
+   "eggs",
+   "shellfish"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-indomie-chicken",
+  "cat": "c-rice",
+  "en": "Crispy Chicken Indomie",
+  "ar": "إندومي بالدجاج المقرمش",
+  "den": "Indomie noodles topped with crispy chicken, chilli and spring onion",
+  "dar": "إندومي يعلوه دجاج مقرمش مع الفلفل الحار والبصل الأخضر",
+  "price": 32,
+  "mods": [
+   "g-spice"
+  ],
+  "allergens": [
+   "gluten",
+   "soy",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-indomie-shrimp",
+  "cat": "c-rice",
+  "en": "Crispy Shrimp Indomie",
+  "ar": "إندومي بالروبيان المقرمش",
+  "den": "Indomie noodles topped with crispy shrimp, chilli and spring onion",
+  "dar": "إندومي يعلوه روبيان مقرمش مع الفلفل الحار والبصل الأخضر",
+  "price": 30,
+  "mods": [
+   "g-spice"
+  ],
+  "allergens": [
+   "gluten",
+   "soy",
+   "eggs",
+   "shellfish"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-ramen",
+  "cat": "c-rice",
+  "en": "Creamy Spicy Ramen",
+  "ar": "رامن كريمي حار",
+  "den": "Ramen in a creamy, spicy sauce with sesame and seaweed",
+  "dar": "رامن بصوص كريمي حار مع السمسم وأعشاب البحر",
+  "price": 28,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "soy",
+   "dairy",
+   "sesame"
+  ],
+  "badges": [
+   "spicy"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-ramen-shrimp",
+  "cat": "c-rice",
+  "en": "Shrimp Ramen",
+  "ar": "رامن بالروبيان",
+  "den": "Ramen with shrimp, egg, chilli and spring onion",
+  "dar": "رامن مع الروبيان، البيض، الفلفل الحار والبصل الأخضر",
+  "price": 28,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "soy",
+   "eggs",
+   "shellfish"
+  ],
+  "badges": [
+   "spicy"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-brownies",
+  "cat": "c-cakes",
+  "en": "OFF Brownies",
+  "ar": "براونيز أوف",
+  "den": "Rich chocolate brownies with chocolate sauce and strawberry, with Lotus crumble on the side",
+  "dar": "براونيز الشوكولاتة الغنية بصوص الشوكولاتة والفراولة، مع رشّة لوتس على الجانب",
+  "price": 33,
+  "mods": [
+   "g-ice-cream"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "soy"
+  ],
+  "badges": [
+   "chef"
+  ],
+  "featured": true
+ },
+ {
+  "id": "i-cheesecake-strawberry",
+  "cat": "c-cakes",
+  "en": "Strawberry Cheesecake",
+  "ar": "تشيز كيك الفراولة",
+  "den": "Creamy cheesecake on a biscuit base with strawberry sauce and a fresh strawberry",
+  "dar": "تشيز كيك كريمي على قاعدة بسكويت مع صوص الفراولة وحبة فراولة طازجة",
+  "price": 26,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-cheesecake-pistachio",
+  "cat": "c-cakes",
+  "en": "Pistachio Cheesecake",
+  "ar": "تشيز كيك الفستق",
+  "den": "Creamy cheesecake covered in pistachio sauce",
+  "dar": "تشيز كيك كريمي مغطّى بصوص الفستق",
+  "price": 26,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "nuts"
+  ],
+  "badges": [],
+  "featured": true
+ },
+ {
+  "id": "i-cheesecake-nutella",
+  "cat": "c-cakes",
+  "en": "Nutella Cheesecake",
+  "ar": "تشيز كيك نوتيلا",
+  "den": "Creamy cheesecake covered in Nutella with white chocolate drizzle",
+  "dar": "تشيز كيك كريمي مغطّى بالنوتيلا وخطوط الشوكولاتة البيضاء",
+  "price": 26,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "nuts",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-london-cake",
+  "cat": "c-cakes",
+  "en": "London Cake",
+  "ar": "كيكة لندن",
+  "den": "A rich chocolate cake with a glossy chocolate layer and biscuit crumble on the side",
+  "dar": "كيكة شوكولاتة غنية بطبقة شوكولاتة لامعة، مع رشّة بسكويت على الجانب",
+  "price": 25,
+  "mods": [
+   "g-ice-cream"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-lava-cake",
+  "cat": "c-cakes",
+  "en": "Chocolate Lava Cake",
+  "ar": "لافا كيك الشوكولاتة",
+  "den": "A warm chocolate cake with a molten centre, served with ice cream",
+  "dar": "كيكة شوكولاتة دافئة بقلب سائل، تُقدَّم مع الآيس كريم",
+  "price": 20,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-lotus-cake",
+  "cat": "c-cakes",
+  "en": "Lotus Cake",
+  "ar": "كيكة اللوتس",
+  "den": "Lotus cake with Lotus biscuit, caramel sauce and berries",
+  "dar": "كيكة اللوتس مع بسكويت لوتس، صوص الكراميل والتوت",
+  "price": 25,
+  "mods": [
+   "g-ice-cream"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-coconut-cake",
+  "cat": "c-cakes",
+  "en": "Coconut Cake",
+  "ar": "كيكة جوز الهند",
+  "den": "A cream sponge cake covered in shredded coconut and berries",
+  "dar": "كيكة إسفنجية بالكريمة مغطّاة بجوز الهند المبشور والتوت",
+  "price": 25,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-banana-pudding",
+  "cat": "c-cakes",
+  "en": "Banana Pudding",
+  "ar": "بودينغ الموز",
+  "den": "Creamy banana pudding with caramel sauce and a raspberry",
+  "dar": "بودينغ الموز الكريمي بصوص الكراميل وحبة توت",
+  "price": 23,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-hala-combo",
+  "cat": "c-cakes",
+  "en": "Hala Combo",
+  "ar": "هلا كومبو",
+  "den": "A dessert platter to share: mini pancakes, waffles and crêpe with chocolate sauce and fresh berries",
+  "dar": "صحن حلا للمشاركة: ميني بان كيك، وافل وكريب مع صوص الشوكولاتة والتوت الطازج",
+  "price": 60,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "nuts",
+   "soy"
+  ],
+  "badges": [],
+  "featured": true
+ },
+ {
+  "id": "i-crepe-nutella-ice-cream",
+  "cat": "c-crepes",
+  "en": "Nutella Crêpe with Ice Cream",
+  "ar": "كريب نوتيلا مع آيس كريم",
+  "den": "A crêpe covered in Nutella and white chocolate with a scoop of ice cream",
+  "dar": "كريب مغطّى بالنوتيلا والشوكولاتة البيضاء، مع كرة آيس كريم",
+  "price": 22,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "nuts",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-crepe-pistachio",
+  "cat": "c-crepes",
+  "en": "Pistachio Crêpe",
+  "ar": "كريب الفستق",
+  "den": "A crêpe with pistachio sauce and white chocolate, crushed pistachio and strawberry",
+  "dar": "كريب بصوص الفستق والشوكولاتة البيضاء مع فستق مطحون وفراولة",
+  "price": 20,
+  "mods": [
+   "g-ice-cream"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "nuts"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-crepe-lotus",
+  "cat": "c-crepes",
+  "en": "Lotus Crêpe",
+  "ar": "كريب اللوتس",
+  "den": "A crêpe with Lotus sauce and white chocolate, finished with crushed Lotus biscuit",
+  "dar": "كريب بصوص اللوتس والشوكولاتة البيضاء مع بسكويت اللوتس المطحون",
+  "price": 20,
+  "mods": [
+   "g-ice-cream"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-sushi-crepe",
+  "cat": "c-crepes",
+  "en": "Sushi Crêpe",
+  "ar": "سوشي كريب",
+  "den": "Crêpe rolls filled with cake and cream, sliced sushi-style and served with chocolate sauce",
+  "dar": "لفائف كريب محشوة بالكيك والكريمة ومقطّعة على طريقة السوشي، مع صوص الشوكولاتة",
+  "price": 28,
+  "mods": [],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "soy"
+  ],
+  "badges": [],
+  "featured": true
+ },
+ {
+  "id": "i-mini-pancakes-nutella",
+  "cat": "c-crepes",
+  "en": "Nutella Mini Pancakes",
+  "ar": "ميني بان كيك نوتيلا",
+  "den": "Mini pancakes covered in Nutella and white chocolate with a strawberry",
+  "dar": "ميني بان كيك مغطّى بالنوتيلا والشوكولاتة البيضاء مع فراولة",
+  "price": 15,
+  "mods": [
+   "g-ice-cream"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "nuts",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-mini-pancakes-pistachio",
+  "cat": "c-crepes",
+  "en": "Pistachio Mini Pancakes",
+  "ar": "ميني بان كيك الفستق",
+  "den": "Mini pancakes covered in pistachio sauce and white chocolate with a strawberry",
+  "dar": "ميني بان كيك مغطّى بصوص الفستق والشوكولاتة البيضاء مع فراولة",
+  "price": 20,
+  "mods": [
+   "g-ice-cream"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "nuts"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-pancakes",
+  "cat": "c-crepes",
+  "en": "Classic Pancakes",
+  "ar": "بان كيك كلاسيك",
+  "den": "Fluffy pancakes with fresh fruit and berries, served with chocolate sauce",
+  "dar": "بان كيك طري مع الفواكه الطازجة والتوت، يُقدَّم مع صوص الشوكولاتة",
+  "price": 25,
+  "mods": [
+   "g-ice-cream"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-waffle-nutella",
+  "cat": "c-crepes",
+  "en": "Nutella Waffle",
+  "ar": "وافل نوتيلا",
+  "den": "A golden waffle covered in Nutella and white chocolate with a strawberry",
+  "dar": "وافل ذهبي مغطّى بالنوتيلا والشوكولاتة البيضاء مع فراولة",
+  "price": 25,
+  "mods": [
+   "g-ice-cream"
+  ],
+  "allergens": [
+   "gluten",
+   "dairy",
+   "eggs",
+   "nuts",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-espresso",
+  "cat": "c-hot",
+  "en": "Espresso",
+  "ar": "إسبريسو",
+  "den": "A concentrated espresso shot with golden crema. Single or double",
+  "dar": "شوت إسبريسو مركّز بكريما ذهبية. سنجل أو دبل",
+  "price": 10,
+  "mods": [
+   "g-shot-2"
+  ],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-americano",
+  "cat": "c-hot",
+  "en": "Americano",
+  "ar": "أمريكانو",
+  "den": "Espresso with hot water: a smooth black coffee",
+  "dar": "إسبريسو مع الماء الساخن، قهوة سوداء بنكهة ناعمة",
+  "price": 16,
+  "mods": [
+   "g-syrup",
+   "g-sugar"
+  ],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-cappuccino",
+  "cat": "c-hot",
+  "en": "Cappuccino",
+  "ar": "كابتشينو",
+  "den": "Espresso with steamed milk and a thick layer of foam",
+  "dar": "إسبريسو مع حليب مبخّر ورغوة كثيفة",
+  "price": 18,
+  "mods": [
+   "g-syrup",
+   "g-sugar"
+  ],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-caffe-latte",
+  "cat": "c-hot",
+  "en": "Caffè Latte",
+  "ar": "كافيه لاتيه",
+  "den": "Espresso with silky steamed milk. Single or double",
+  "dar": "إسبريسو مع حليب مبخّر ناعم. سنجل أو دبل",
+  "price": 17,
+  "mods": [
+   "g-shot-2",
+   "g-syrup",
+   "g-sugar"
+  ],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-flat-white",
+  "cat": "c-hot",
+  "en": "Flat White",
+  "ar": "فلات وايت",
+  "den": "A double espresso shot with a thin layer of velvety milk",
+  "dar": "شوت إسبريسو مزدوج مع طبقة رقيقة من الحليب المخملي",
+  "price": 20,
+  "mods": [
+   "g-syrup",
+   "g-sugar"
+  ],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-cortado",
+  "cat": "c-hot",
+  "en": "Cortado",
+  "ar": "كورتادو",
+  "den": "Espresso cut with an equal part of steamed milk",
+  "dar": "إسبريسو مع كمية مساوية من الحليب المبخّر",
+  "price": 20,
+  "mods": [
+   "g-syrup",
+   "g-sugar"
+  ],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-mocha",
+  "cat": "c-hot",
+  "en": "Caffè Mocha",
+  "ar": "كافيه موكا",
+  "den": "Espresso with chocolate, steamed milk and a dusting of cocoa. Single or double",
+  "dar": "إسبريسو مع الشوكولاتة والحليب المبخّر ورشّة كاكاو. سنجل أو دبل",
+  "price": 20,
+  "mods": [
+   "g-shot-1",
+   "g-sugar"
+  ],
+  "allergens": [
+   "dairy",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-caramel-latte",
+  "cat": "c-hot",
+  "en": "Caramel Latte",
+  "ar": "لاتيه كراميل",
+  "den": "A hot latte with caramel, whipped cream and caramel sauce",
+  "dar": "لاتيه ساخن بالكراميل مع الكريمة المخفوقة وصوص الكراميل",
+  "price": 20,
+  "mods": [
+   "g-sugar"
+  ],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-turkish-coffee",
+  "cat": "c-hot",
+  "en": "Turkish Coffee",
+  "ar": "قهوة تركية",
+  "den": "Turkish coffee brewed in a cezve and served with its foam",
+  "dar": "قهوة تركية تُحضَّر في الركوة وتُقدَّم بوجهها",
+  "price": 12,
+  "mods": [
+   "g-sugar"
+  ],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-v60",
+  "cat": "c-hot",
+  "en": "V60 Pour-Over",
+  "ar": "قهوة V60 المقطّرة",
+  "den": "Specialty coffee, hand-brewed with the V60 pour-over method",
+  "dar": "قهوة مختصة مقطّرة يدوياً بطريقة V60",
+  "price": 30,
+  "mods": [],
+  "allergens": [],
+  "badges": [],
+  "featured": true
+ },
+ {
+  "id": "i-v60-flavoured",
+  "cat": "c-hot",
+  "en": "Flavoured V60",
+  "ar": "قهوة V60 بالنكهات",
+  "den": "V60 pour-over coffee infused with berries",
+  "dar": "قهوة V60 المقطّرة بنكهة التوت",
+  "price": 35,
+  "mods": [],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-hot-chocolate",
+  "cat": "c-hot",
+  "en": "Hot Chocolate",
+  "ar": "شوكولاتة ساخنة",
+  "den": "Rich hot chocolate with whipped cream and marshmallows",
+  "dar": "شوكولاتة غنية ودافئة مع الكريمة المخفوقة والمارشميلو",
+  "price": 25,
+  "mods": [],
+  "allergens": [
+   "dairy",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-iced-americano",
+  "cat": "c-iced",
+  "en": "Iced Americano",
+  "ar": "آيس أمريكانو",
+  "den": "Espresso with cold water over ice",
+  "dar": "إسبريسو مع الماء البارد والثلج",
+  "price": 18,
+  "mods": [
+   "g-syrup",
+   "g-sugar"
+  ],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-iced-latte",
+  "cat": "c-iced",
+  "en": "Iced Latte",
+  "ar": "آيس لاتيه",
+  "den": "Espresso with cold milk over ice",
+  "dar": "إسبريسو مع الحليب البارد والثلج",
+  "price": 23,
+  "mods": [
+   "g-syrup",
+   "g-sugar"
+  ],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-iced-spanish-latte",
+  "cat": "c-iced",
+  "en": "Iced Spanish Latte",
+  "ar": "آيس سبانش لاتيه",
+  "den": "Espresso with cold milk and sweetened condensed milk",
+  "dar": "إسبريسو مع الحليب البارد والحليب المكثّف المحلّى",
+  "price": 25,
+  "mods": [],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": true
+ },
+ {
+  "id": "i-iced-caramel-latte",
+  "cat": "c-iced",
+  "en": "Iced Caramel Latte",
+  "ar": "آيس كراميل لاتيه",
+  "den": "Espresso with cold milk and caramel sauce",
+  "dar": "إسبريسو مع الحليب البارد وصوص الكراميل",
+  "price": 27,
+  "mods": [],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-iced-strawberry-latte",
+  "cat": "c-iced",
+  "en": "Iced Strawberry Latte",
+  "ar": "آيس لاتيه بالفراولة",
+  "den": "Espresso with cold milk and fresh strawberry sauce",
+  "dar": "إسبريسو مع الحليب البارد وصوص الفراولة الطازجة",
+  "price": 25,
+  "mods": [],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-dirty-coffee",
+  "cat": "c-iced",
+  "en": "Dirty Coffee",
+  "ar": "ديرتي كوفي",
+  "den": "A hot espresso shot poured over cold, creamy milk",
+  "dar": "شوت إسبريسو ساخن يُسكب على حليب بارد كريمي",
+  "price": 30,
+  "mods": [],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": true
+ },
+ {
+  "id": "i-frappe-caramel",
+  "cat": "c-iced",
+  "en": "Caramel Frappé",
+  "ar": "فرابيه كراميل",
+  "den": "Blended iced coffee with caramel and whipped cream",
+  "dar": "قهوة مثلّجة مخفوقة مع الكراميل والكريمة المخفوقة",
+  "price": 28,
+  "mods": [
+   "g-cream"
+  ],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-frappe-chocolate",
+  "cat": "c-iced",
+  "en": "Chocolate Frappé",
+  "ar": "فرابيه شوكولاتة",
+  "den": "Blended iced coffee with chocolate and whipped cream",
+  "dar": "قهوة مثلّجة مخفوقة مع الشوكولاتة والكريمة المخفوقة",
+  "price": 28,
+  "mods": [
+   "g-cream"
+  ],
+  "allergens": [
+   "dairy",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-matcha-latte",
+  "cat": "c-matcha",
+  "en": "Matcha Latte",
+  "ar": "ماتشا لاتيه",
+  "den": "Hot Japanese matcha with steamed milk",
+  "dar": "ماتشا يابانية ساخنة مع حليب مبخّر",
+  "price": 28,
+  "mods": [],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-iced-matcha-latte",
+  "cat": "c-matcha",
+  "en": "Iced Matcha Latte",
+  "ar": "آيس ماتشا لاتيه",
+  "den": "Japanese matcha with cold milk over ice",
+  "dar": "ماتشا يابانية مع الحليب البارد والثلج",
+  "price": 30,
+  "mods": [],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": true
+ },
+ {
+  "id": "i-iced-coconut-matcha",
+  "cat": "c-matcha",
+  "en": "Iced Coconut Milk Matcha",
+  "ar": "آيس ماتشا بحليب جوز الهند",
+  "den": "Japanese matcha with coconut milk over ice",
+  "dar": "ماتشا يابانية مع حليب جوز الهند والثلج",
+  "price": 32,
+  "mods": [],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-coconut-water-matcha",
+  "cat": "c-matcha",
+  "en": "Coconut Water Matcha",
+  "ar": "ماتشا بماء جوز الهند",
+  "den": "A layer of Japanese matcha over chilled coconut water",
+  "dar": "طبقة ماتشا يابانية فوق ماء جوز الهند البارد",
+  "price": 30,
+  "mods": [],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-milkshake-oreo",
+  "cat": "c-shakes",
+  "en": "Oreo Milkshake",
+  "ar": "ميلك شيك أوريو",
+  "den": "Vanilla ice cream blended with Oreo cookies and chocolate",
+  "dar": "آيس كريم الفانيلا مخفوق مع بسكويت الأوريو والشوكولاتة",
+  "price": 30,
+  "mods": [
+   "g-cream"
+  ],
+  "allergens": [
+   "dairy",
+   "gluten",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-milkshake-vanilla",
+  "cat": "c-shakes",
+  "en": "Vanilla Milkshake",
+  "ar": "ميلك شيك فانيلا",
+  "den": "Vanilla ice cream blended with milk, topped with whipped cream",
+  "dar": "آيس كريم الفانيلا مخفوق مع الحليب والكريمة المخفوقة",
+  "price": 25,
+  "mods": [
+   "g-cream"
+  ],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-milkshake-chocolate",
+  "cat": "c-shakes",
+  "en": "Chocolate Milkshake",
+  "ar": "ميلك شيك شوكولاتة",
+  "den": "Chocolate ice cream blended with chocolate sauce, topped with whipped cream",
+  "dar": "آيس كريم الشوكولاتة مخفوق مع صوص الشوكولاتة والكريمة المخفوقة",
+  "price": 28,
+  "mods": [
+   "g-cream"
+  ],
+  "allergens": [
+   "dairy",
+   "soy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-milkshake-strawberry",
+  "cat": "c-shakes",
+  "en": "Strawberry Milkshake",
+  "ar": "ميلك شيك فراولة",
+  "den": "Ice cream blended with fresh strawberries, topped with whipped cream",
+  "dar": "آيس كريم مخفوق مع الفراولة الطازجة والكريمة المخفوقة",
+  "price": 25,
+  "mods": [
+   "g-cream"
+  ],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-milkshake-banana",
+  "cat": "c-shakes",
+  "en": "Banana Milkshake",
+  "ar": "ميلك شيك موز",
+  "den": "Ice cream blended with fresh banana and a dusting of cinnamon",
+  "dar": "آيس كريم مخفوق مع الموز الطازج ورشّة قرفة",
+  "price": 20,
+  "mods": [],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-milkshake-pistachio",
+  "cat": "c-shakes",
+  "en": "Pistachio Milkshake",
+  "ar": "ميلك شيك فستق",
+  "den": "Ice cream blended with pistachio sauce",
+  "dar": "آيس كريم مخفوق مع صوص الفستق",
+  "price": 35,
+  "mods": [],
+  "allergens": [
+   "dairy",
+   "nuts"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-acai-smoothie",
+  "cat": "c-shakes",
+  "en": "Açaí Smoothie",
+  "ar": "سموذي الأساي",
+  "den": "Açaí blended with berries, topped with blueberries and mint",
+  "dar": "أساي مخفوق مع التوت، يعلوه التوت الأزرق والنعناع",
+  "price": 35,
+  "mods": [],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-juice-orange",
+  "cat": "c-juices",
+  "en": "Orange Juice",
+  "ar": "عصير برتقال",
+  "den": "Fresh oranges pressed to order",
+  "dar": "برتقال طازج يُعصر عند الطلب",
+  "price": 15,
+  "mods": [],
+  "allergens": [],
+  "badges": [
+   "vegan"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-juice-strawberry",
+  "cat": "c-juices",
+  "en": "Strawberry Juice",
+  "ar": "عصير فراولة",
+  "den": "Fresh strawberries blended over ice",
+  "dar": "فراولة طازجة مخفوقة مع الثلج",
+  "price": 15,
+  "mods": [],
+  "allergens": [],
+  "badges": [
+   "vegan"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-juice-mango",
+  "cat": "c-juices",
+  "en": "Mango Juice",
+  "ar": "عصير مانجو",
+  "den": "Fresh mango, blended and chilled",
+  "dar": "مانجو طازجة مخفوقة وباردة",
+  "price": 15,
+  "mods": [],
+  "allergens": [],
+  "badges": [
+   "vegan"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-juice-lemon-mint",
+  "cat": "c-juices",
+  "en": "Mint Lemonade",
+  "ar": "ليمون بالنعناع",
+  "den": "Fresh lemon blended with mint and ice",
+  "dar": "ليمون طازج مخفوق مع النعناع والثلج",
+  "price": 15,
+  "mods": [],
+  "allergens": [],
+  "badges": [
+   "vegan"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-juice-avocado",
+  "cat": "c-juices",
+  "en": "Avocado Juice",
+  "ar": "عصير أفوكادو",
+  "den": "Fresh avocado blended with milk",
+  "dar": "أفوكادو طازج مخفوق مع الحليب",
+  "price": 20,
+  "mods": [],
+  "allergens": [
+   "dairy"
+  ],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-mojito-strawberry",
+  "cat": "c-mojito",
+  "en": "Strawberry Mojito",
+  "ar": "موهيتو فراولة",
+  "den": "Fresh strawberry with lime, mint and soda",
+  "dar": "فراولة طازجة مع الليمون، النعناع والصودا",
+  "price": 25,
+  "mods": [],
+  "allergens": [],
+  "badges": [
+   "vegan"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-mojito-blueberry",
+  "cat": "c-mojito",
+  "en": "Blueberry Mojito",
+  "ar": "موهيتو التوت الأزرق",
+  "den": "Blueberry with lime, mint and soda",
+  "dar": "توت أزرق مع الليمون، النعناع والصودا",
+  "price": 25,
+  "mods": [],
+  "allergens": [],
+  "badges": [
+   "vegan"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-mojito-passion-fruit",
+  "cat": "c-mojito",
+  "en": "Passion Fruit Mojito",
+  "ar": "موهيتو باشن فروت",
+  "den": "Passion fruit with lemon, mint and soda",
+  "dar": "باشن فروت مع الليمون، النعناع والصودا",
+  "price": 25,
+  "mods": [],
+  "allergens": [],
+  "badges": [
+   "vegan"
+  ],
+  "featured": true
+ },
+ {
+  "id": "i-mojito-vimto",
+  "cat": "c-mojito",
+  "en": "Vimto Mojito",
+  "ar": "موهيتو فيمتو",
+  "den": "Vimto with berries, lemon, mint and soda",
+  "dar": "فيمتو مع التوت، الليمون، النعناع والصودا",
+  "price": 17,
+  "mods": [],
+  "allergens": [],
+  "badges": [
+   "vegan"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-off-cocktail",
+  "cat": "c-mojito",
+  "en": "OFF Cocktail",
+  "ar": "كوكتيل أوف",
+  "den": "Our signature layered mocktail, refreshing and finished with strawberry",
+  "dar": "موكتيل أوف الخاص بطبقات ملوّنة منعشة مع الفراولة",
+  "price": 23,
+  "mods": [],
+  "allergens": [],
+  "badges": [
+   "chef"
+  ],
+  "featured": false
+ },
+ {
+  "id": "i-redbull-strawberry",
+  "cat": "c-mojito",
+  "en": "Red Bull Strawberry Mix",
+  "ar": "ريد بُل ميكس فراولة",
+  "den": "Red Bull with strawberry flavour over ice",
+  "dar": "ريد بُل مع نكهة الفراولة والثلج",
+  "price": 18,
+  "mods": [],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-redbull-blue",
+  "cat": "c-mojito",
+  "en": "Red Bull Blue Mix",
+  "ar": "ريد بُل ميكس بلو",
+  "den": "Red Bull with alcohol-free blue citrus syrup over ice",
+  "dar": "ريد بُل مع شراب الحمضيات الأزرق (خالٍ من الكحول) والثلج",
+  "price": 20,
+  "mods": [],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-pepsi",
+  "cat": "c-soft",
+  "en": "Pepsi",
+  "ar": "بيبسي",
+  "den": "A chilled can",
+  "dar": "علبة مثلّجة",
+  "price": 4,
+  "mods": [],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-pepsi-diet",
+  "cat": "c-soft",
+  "en": "Diet Pepsi",
+  "ar": "بيبسي دايت",
+  "den": "Sugar-free. A chilled can",
+  "dar": "بدون سكر. علبة مثلّجة",
+  "price": 4,
+  "mods": [],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-coca-cola",
+  "cat": "c-soft",
+  "en": "Coca-Cola",
+  "ar": "كوكا كولا",
+  "den": "Original taste. A chilled can",
+  "dar": "الطعم الأصلي. علبة مثلّجة",
+  "price": 4,
+  "mods": [],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-fanta-orange",
+  "cat": "c-soft",
+  "en": "Fanta Orange",
+  "ar": "فانتا برتقال",
+  "den": "Orange flavour. A chilled can",
+  "dar": "بنكهة البرتقال. علبة مثلّجة",
+  "price": 4,
+  "mods": [],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ },
+ {
+  "id": "i-7up-diet",
+  "cat": "c-soft",
+  "en": "Diet 7UP",
+  "ar": "سفن أب دايت",
+  "den": "Lemon-lime, sugar-free. A chilled can",
+  "dar": "ليمون بدون سكر. علبة مثلّجة",
+  "price": 4,
+  "mods": [],
+  "allergens": [],
+  "badges": [],
+  "featured": false
+ }
+]

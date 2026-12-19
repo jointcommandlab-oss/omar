@@ -1,0 +1,766 @@
+{
+ "menus": [
+  {
+   "id": "m-breakfast",
+   "name": {
+    "ar": "الريوق",
+    "en": "Breakfast"
+   },
+   "description": {
+    "ar": "شنط الريوق، الكرواسون والأفوكادو توست",
+    "en": "Breakfast suitcases, croissants and avocado toast"
+   },
+   "categoryIds": [
+    "c-breakfast"
+   ]
+  },
+  {
+   "id": "m-food",
+   "name": {
+    "ar": "الأكل",
+    "en": "Food"
+   },
+   "description": {
+    "ar": "مقبلات، برجر، باستا ومأكولات بحرية",
+    "en": "Starters, burgers, pasta and seafood"
+   },
+   "categoryIds": [
+    "c-soups",
+    "c-salads",
+    "c-starters",
+    "c-seafood",
+    "c-burgers",
+    "c-sandwiches",
+    "c-pasta",
+    "c-rice"
+   ]
+  },
+  {
+   "id": "m-sweets",
+   "name": {
+    "ar": "الحلا",
+    "en": "Desserts"
+   },
+   "description": {
+    "ar": "تشيز كيك، كريب، بان كيك ووافل",
+    "en": "Cheesecakes, crêpes, pancakes and waffles"
+   },
+   "categoryIds": [
+    "c-cakes",
+    "c-crepes"
+   ]
+  },
+  {
+   "id": "m-drinks",
+   "name": {
+    "ar": "المشروبات",
+    "en": "Drinks"
+   },
+   "description": {
+    "ar": "قهوة مختصة، ماتشا، ميلك شيك وعصائر طازجة",
+    "en": "Specialty coffee, matcha, milkshakes and fresh juices"
+   },
+   "categoryIds": [
+    "c-hot",
+    "c-iced",
+    "c-matcha",
+    "c-shakes",
+    "c-juices",
+    "c-mojito",
+    "c-soft"
+   ]
+  }
+ ],
+ "categories": [
+  {
+   "id": "c-breakfast",
+   "name": {
+    "ar": "الريوق",
+    "en": "Breakfast"
+   },
+   "description": {
+    "ar": "بداية يومك على أصولها",
+    "en": "The right way to start the day"
+   },
+   "icon": "EggFried"
+  },
+  {
+   "id": "c-soups",
+   "name": {
+    "ar": "الشوربات",
+    "en": "Soups"
+   },
+   "description": {
+    "ar": "",
+    "en": ""
+   },
+   "icon": "Soup"
+  },
+  {
+   "id": "c-salads",
+   "name": {
+    "ar": "السلطات",
+    "en": "Salads"
+   },
+   "description": {
+    "ar": "طازجة وتُحضَّر عند الطلب",
+    "en": "Fresh and made to order"
+   },
+   "icon": "Salad"
+  },
+  {
+   "id": "c-starters",
+   "name": {
+    "ar": "المقبلات",
+    "en": "Starters"
+   },
+   "description": {
+    "ar": "للمشاركة قبل الطبق الرئيسي",
+    "en": "To share before the main dish"
+   },
+   "icon": "Popcorn"
+  },
+  {
+   "id": "c-seafood",
+   "name": {
+    "ar": "المأكولات البحرية",
+    "en": "Seafood"
+   },
+   "description": {
+    "ar": "",
+    "en": ""
+   },
+   "icon": "Fish"
+  },
+  {
+   "id": "c-burgers",
+   "name": {
+    "ar": "البرجر",
+    "en": "Burgers"
+   },
+   "description": {
+    "ar": "لحم بقري ودجاج مقرمش في خبز طري",
+    "en": "Beef and crispy chicken in soft buns"
+   },
+   "icon": "Beef"
+  },
+  {
+   "id": "c-sandwiches",
+   "name": {
+    "ar": "الساندويتشات",
+    "en": "Sandwiches"
+   },
+   "description": {
+    "ar": "",
+    "en": ""
+   },
+   "icon": "Sandwich"
+  },
+  {
+   "id": "c-pasta",
+   "name": {
+    "ar": "الباستا والريزوتو",
+    "en": "Pasta & risotto"
+   },
+   "description": {
+    "ar": "",
+    "en": ""
+   },
+   "icon": "Utensils"
+  },
+  {
+   "id": "c-rice",
+   "name": {
+    "ar": "الأرز والنودلز",
+    "en": "Rice & noodles"
+   },
+   "description": {
+    "ar": "",
+    "en": ""
+   },
+   "icon": "CookingPot"
+  },
+  {
+   "id": "c-cakes",
+   "name": {
+    "ar": "الكيك والتشيز كيك",
+    "en": "Cakes & cheesecakes"
+   },
+   "description": {
+    "ar": "تُحضَّر في مطبخنا",
+    "en": "Made in our kitchen"
+   },
+   "icon": "CakeSlice"
+  },
+  {
+   "id": "c-crepes",
+   "name": {
+    "ar": "الكريب والبان كيك والوافل",
+    "en": "Crêpes, pancakes & waffles"
+   },
+   "description": {
+    "ar": "",
+    "en": ""
+   },
+   "icon": "Dessert"
+  },
+  {
+   "id": "c-hot",
+   "name": {
+    "ar": "القهوة الساخنة",
+    "en": "Hot coffee"
+   },
+   "description": {
+    "ar": "",
+    "en": ""
+   },
+   "icon": "Coffee"
+  },
+  {
+   "id": "c-iced",
+   "name": {
+    "ar": "القهوة الباردة",
+    "en": "Iced coffee"
+   },
+   "description": {
+    "ar": "",
+    "en": ""
+   },
+   "icon": "Snowflake"
+  },
+  {
+   "id": "c-matcha",
+   "name": {
+    "ar": "الماتشا",
+    "en": "Matcha"
+   },
+   "description": {
+    "ar": "",
+    "en": ""
+   },
+   "icon": "Leaf"
+  },
+  {
+   "id": "c-shakes",
+   "name": {
+    "ar": "الميلك شيك والسموذي",
+    "en": "Milkshakes & smoothies"
+   },
+   "description": {
+    "ar": "",
+    "en": ""
+   },
+   "icon": "Milk"
+  },
+  {
+   "id": "c-juices",
+   "name": {
+    "ar": "العصائر الطازجة",
+    "en": "Fresh juices"
+   },
+   "description": {
+    "ar": "تُعصر عند الطلب",
+    "en": "Pressed to order"
+   },
+   "icon": "Citrus"
+  },
+  {
+   "id": "c-mojito",
+   "name": {
+    "ar": "الموهيتو والموكتيلات",
+    "en": "Mojitos & mocktails"
+   },
+   "description": {
+    "ar": "خالية من الكحول",
+    "en": "Alcohol-free"
+   },
+   "icon": "Martini"
+  },
+  {
+   "id": "c-soft",
+   "name": {
+    "ar": "المشروبات الغازية",
+    "en": "Soft drinks"
+   },
+   "description": {
+    "ar": "",
+    "en": ""
+   },
+   "icon": "CupSoda"
+  }
+ ],
+ "groups": [
+  {
+   "id": "g-burger-extras",
+   "name": {
+    "ar": "إضافات",
+    "en": "Extras"
+   },
+   "min": 0,
+   "max": 0,
+   "options": [
+    {
+     "id": "o-cheese",
+     "name": {
+      "ar": "جبن إضافي",
+      "en": "Extra cheese"
+     },
+     "price": 2
+    },
+    {
+     "id": "o-jalapeno",
+     "name": {
+      "ar": "هالبينو",
+      "en": "Jalapeños"
+     },
+     "price": 2
+    },
+    {
+     "id": "o-mushroom",
+     "name": {
+      "ar": "مشروم",
+      "en": "Mushrooms"
+     },
+     "price": 2
+    },
+    {
+     "id": "o-onion-rings",
+     "name": {
+      "ar": "حلقات بصل",
+      "en": "Onion rings"
+     },
+     "price": 3
+    },
+    {
+     "id": "o-cheetos",
+     "name": {
+      "ar": "تشيتوس",
+      "en": "Cheetos crumble"
+     },
+     "price": 2
+    },
+    {
+     "id": "o-sauce",
+     "name": {
+      "ar": "صوص إضافي",
+      "en": "Extra sauce"
+     },
+     "price": 2
+    }
+   ]
+  },
+  {
+   "id": "g-pasta-extras",
+   "name": {
+    "ar": "إضافات",
+    "en": "Extras"
+   },
+   "min": 0,
+   "max": 0,
+   "options": [
+    {
+     "id": "o-p-chicken",
+     "name": {
+      "ar": "دجاج إضافي",
+      "en": "Extra chicken"
+     },
+     "price": 5
+    },
+    {
+     "id": "o-p-shrimp",
+     "name": {
+      "ar": "روبيان إضافي",
+      "en": "Extra shrimp"
+     },
+     "price": 10
+    },
+    {
+     "id": "o-p-cheese",
+     "name": {
+      "ar": "جبن إضافي",
+      "en": "Extra cheese"
+     },
+     "price": 2
+    },
+    {
+     "id": "o-p-mushroom",
+     "name": {
+      "ar": "مشروم",
+      "en": "Mushrooms"
+     },
+     "price": 2
+    },
+    {
+     "id": "o-p-sauce",
+     "name": {
+      "ar": "صوص إضافي",
+      "en": "Extra sauce"
+     },
+     "price": 2
+    }
+   ]
+  },
+  {
+   "id": "g-spice",
+   "name": {
+    "ar": "درجة الحرارة",
+    "en": "Spice level"
+   },
+   "min": 0,
+   "max": 1,
+   "options": [
+    {
+     "id": "o-mild",
+     "name": {
+      "ar": "بدون حار",
+      "en": "Not spicy"
+     },
+     "price": 0
+    },
+    {
+     "id": "o-medium",
+     "name": {
+      "ar": "حار وسط",
+      "en": "Medium"
+     },
+     "price": 0
+    },
+    {
+     "id": "o-hot",
+     "name": {
+      "ar": "حار",
+      "en": "Spicy"
+     },
+     "price": 0
+    }
+   ]
+  },
+  {
+   "id": "g-protein",
+   "name": {
+    "ar": "اختر النوع",
+    "en": "Choose one"
+   },
+   "min": 1,
+   "max": 1,
+   "options": [
+    {
+     "id": "o-chicken",
+     "name": {
+      "ar": "دجاج",
+      "en": "Chicken"
+     },
+     "price": 0
+    },
+    {
+     "id": "o-shrimp",
+     "name": {
+      "ar": "روبيان",
+      "en": "Shrimp"
+     },
+     "price": 0
+    }
+   ]
+  },
+  {
+   "id": "g-samosa",
+   "name": {
+    "ar": "الحشوة",
+    "en": "Filling"
+   },
+   "min": 1,
+   "max": 1,
+   "options": [
+    {
+     "id": "o-s-cheese",
+     "name": {
+      "ar": "جبن وتشيتوس",
+      "en": "Cheese & Cheetos"
+     },
+     "price": 0
+    },
+    {
+     "id": "o-s-shrimp",
+     "name": {
+      "ar": "روبيان",
+      "en": "Shrimp"
+     },
+     "price": 0
+    }
+   ]
+  },
+  {
+   "id": "g-seafood-size",
+   "name": {
+    "ar": "الحجم",
+    "en": "Size"
+   },
+   "min": 1,
+   "max": 1,
+   "options": [
+    {
+     "id": "o-for-2",
+     "name": {
+      "ar": "لشخصين",
+      "en": "For two"
+     },
+     "price": 0
+    },
+    {
+     "id": "o-for-4",
+     "name": {
+      "ar": "لأربعة أشخاص",
+      "en": "For four"
+     },
+     "price": 70
+    }
+   ]
+  },
+  {
+   "id": "g-shot-2",
+   "name": {
+    "ar": "الشوت",
+    "en": "Shots"
+   },
+   "min": 1,
+   "max": 1,
+   "options": [
+    {
+     "id": "o-single",
+     "name": {
+      "ar": "سنجل",
+      "en": "Single"
+     },
+     "price": 0
+    },
+    {
+     "id": "o-double",
+     "name": {
+      "ar": "دبل",
+      "en": "Double"
+     },
+     "price": 2
+    }
+   ]
+  },
+  {
+   "id": "g-shot-1",
+   "name": {
+    "ar": "الشوت",
+    "en": "Shots"
+   },
+   "min": 1,
+   "max": 1,
+   "options": [
+    {
+     "id": "o-single-m",
+     "name": {
+      "ar": "سنجل",
+      "en": "Single"
+     },
+     "price": 0
+    },
+    {
+     "id": "o-double-m",
+     "name": {
+      "ar": "دبل",
+      "en": "Double"
+     },
+     "price": 1
+    }
+   ]
+  },
+  {
+   "id": "g-syrup",
+   "name": {
+    "ar": "أضف نكهة",
+    "en": "Add a flavour"
+   },
+   "min": 0,
+   "max": 0,
+   "options": [
+    {
+     "id": "o-vanilla",
+     "name": {
+      "ar": "فانيلا",
+      "en": "Vanilla"
+     },
+     "price": 5
+    },
+    {
+     "id": "o-salted-caramel",
+     "name": {
+      "ar": "كراميل مملّح",
+      "en": "Salted caramel"
+     },
+     "price": 5
+    },
+    {
+     "id": "o-pistachio",
+     "name": {
+      "ar": "فستق",
+      "en": "Pistachio"
+     },
+     "price": 5
+    }
+   ]
+  },
+  {
+   "id": "g-sugar",
+   "name": {
+    "ar": "السكر",
+    "en": "Sugar"
+   },
+   "min": 0,
+   "max": 1,
+   "options": [
+    {
+     "id": "o-nosugar",
+     "name": {
+      "ar": "بدون سكر",
+      "en": "No sugar"
+     },
+     "price": 0
+    },
+    {
+     "id": "o-medsugar",
+     "name": {
+      "ar": "سكر وسط",
+      "en": "Medium sugar"
+     },
+     "price": 0
+    }
+   ]
+  },
+  {
+   "id": "g-cream",
+   "name": {
+    "ar": "الكريمة المخفوقة",
+    "en": "Whipped cream"
+   },
+   "min": 0,
+   "max": 1,
+   "options": [
+    {
+     "id": "o-cream",
+     "name": {
+      "ar": "مع كريمة",
+      "en": "With whipped cream"
+     },
+     "price": 0
+    },
+    {
+     "id": "o-nocream",
+     "name": {
+      "ar": "بدون كريمة",
+      "en": "No whipped cream"
+     },
+     "price": 0
+    }
+   ]
+  },
+  {
+   "id": "g-ice-cream",
+   "name": {
+    "ar": "أضف إلى الحلا",
+    "en": "Add to your dessert"
+   },
+   "min": 0,
+   "max": 1,
+   "options": [
+    {
+     "id": "o-ice-cream",
+     "name": {
+      "ar": "آيس كريم",
+      "en": "Ice cream"
+     },
+     "price": 10
+    }
+   ]
+  }
+ ],
+ "settings": {
+  "name": {
+   "ar": "أوف كافيه",
+   "en": "OFF CAFE"
+  },
+  "tagline": {
+   "ar": "قهوة مختصة، ريوق، برجر ومأكولات بحرية وحلا يُحضَّر يومياً",
+   "en": "Specialty coffee, breakfast, burgers, seafood and desserts made daily"
+  },
+  "greeting": {
+   "ar": "مرحبا، نوّرت أوف كافيه",
+   "en": "Welcome, you light up OFF CAFE"
+  },
+  "address": {
+   "ar": "",
+   "en": ""
+  },
+  "brandColor": "#6e1a2c",
+  "pageColor": "#f4ede3",
+  "currency": {
+   "ar": "د.إ",
+   "en": "AED"
+  },
+  "decimals": 2,
+  "serviceFeePct": 0,
+  "vatPct": 5,
+  "pricesIncludeVat": true,
+  "hours": [
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "00:00"
+   },
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "00:00"
+   },
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "00:00"
+   },
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "00:00"
+   },
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "00:00"
+   },
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "01:00"
+   },
+   {
+    "closed": false,
+    "open": "07:00",
+    "close": "01:00"
+   }
+  ],
+  "phone": "",
+  "whatsapp": "",
+  "instagram": "",
+  "facebook": "",
+  "tiktok": "",
+  "snapchat": "",
+  "website": "",
+  "mapsUrl": "",
+  "reviewUrl": "",
+  "goodToKnow": {
+   "ar": "جميع الأسعار بالدرهم الإماراتي وتشمل ضريبة القيمة المضافة 5%. إذا كانت لديك حساسية من أي طعام، أخبرنا قبل الطلب.",
+   "en": "All prices are in AED and include 5% VAT. If you have a food allergy, please tell us before you order."
+  },
+  "defaultLang": "ar",
+  "orderMode": "order",
+  "table": "",
+  "showWelcome": true,
+  "idleMinutes": 5,
+  "publicUrl": ""
+ }
+}
